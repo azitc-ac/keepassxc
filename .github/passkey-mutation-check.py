@@ -17,9 +17,12 @@ MUTATIONS = [
     ("src/browser/CtapAuthenticator.cpp",
      "if (choice < 0 ||", "choice = qMax(choice, 0);\n                 if (", "testDeclined"),
     ("src/browser/CtapAuthenticator.cpp",
-     "if (!m_active || id != m_requestId) {", "if (!m_active) {", "testCancel"),
+     "if (!m_active || serial != m_serial) {", "if (!m_active) {", "testCancel"),
     ("src/browser/UsbIpSecurityKey.cpp",
      "request.mid(OPERATION_BYTES) != busId || m_socket)", "m_socket)", "testRejectsUnknownBusId"),
+    ("src/browser/SecurityKeyDevice.cpp",
+     "m_context.moveToThread(&m_thread);", "m_context.moveToThread(&m_thread);\n    connect(this, &SecurityKeyDevice::requestReceived, &m_context, [] { QThread::msleep(1500); });",
+     "testRespondsWhileBusy"),
 ]
 missed = 0
 for path, old, new, test in MUTATIONS:

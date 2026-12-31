@@ -17,8 +17,6 @@
 
 #include "CtapHid.h"
 
-#include "CtapAuthenticator.h"
-
 #include <QtEndian>
 
 namespace
@@ -64,9 +62,8 @@ namespace
     }
 } // namespace
 
-CtapHid::CtapHid(CtapAuthenticator& authenticator, QObject* parent)
+CtapHid::CtapHid(QObject* parent)
     : QObject(parent)
-    , m_authenticator(authenticator)
 {
     m_receiveTimer.setSingleShot(true);
     m_receiveTimer.setInterval(RECEIVE_TIMEOUT_MS);
@@ -80,15 +77,16 @@ CtapHid::CtapHid(CtapAuthenticator& authenticator, QObject* parent)
     connect(&m_keepaliveTimer, &QTimer::timeout, this, [this] {
         send(m_channel, Keepalive, QByteArray(1, static_cast<char>(USER_PRESENCE_NEEDED)));
     });
+}
 
-    connect(&m_authenticator, &CtapAuthenticator::finished, this, [this](const QByteArray& response) {
-        if (m_state != Processing) {
-            return;
-        }
-        m_keepaliveTimer.stop();
-        m_state = Idle;
-        send(m_channel, Cbor, response);
-    });
+void CtapHid::respond(quint64 id, const QByteArray& response)
+{
+    if (m_state != Processing || id != m_requestId) {
+        return;
+    }
+    m_keepaliveTimer.stop();
+    m_state = Idle;
+    send(m_channel, Cbor, response);
 }
 
 void CtapHid::reset()
@@ -99,7 +97,7 @@ void CtapHid::reset()
     m_keepaliveTimer.stop();
     m_nextChannel = 1;
     if (wasProcessing) {
-        m_authenticator.cancel();
+        emit requestCanceled();
     }
 }
 
@@ -136,7 +134,7 @@ void CtapHid::receiveInitialReport(const QByteArray& report)
     if (command == Cancel) {
         // Answered with the result of the canceled request
         if (m_state == Processing && channel == m_channel) {
-            m_authenticator.cancel();
+            emit requestCanceled();
         }
         return;
     }
@@ -203,7 +201,7 @@ void CtapHid::openChannel(quint32 channel, const QByteArray& nonce)
     } else if (channel == m_channel && m_state == Processing) {
         m_keepaliveTimer.stop();
         m_state = Idle;
-        m_authenticator.cancel();
+        emit requestCanceled();
     }
 
     auto response = nonce + bigEndian(assigned);
@@ -228,7 +226,7 @@ void CtapHid::execute()
     }
     m_state = Processing;
     m_keepaliveTimer.start();
-    m_authenticator.request(m_message);
+    emit requestReceived(++m_requestId, m_message);
 }
 
 void CtapHid::send(quint32 channel, quint8 command, const QByteArray& payload)

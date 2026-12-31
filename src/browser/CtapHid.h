@@ -22,8 +22,6 @@
 #include <QObject>
 #include <QTimer>
 
-class CtapAuthenticator;
-
 /**
  * Splits CTAP2 messages into the 64 byte HID reports of a USB security key and joins them again.
  * See section 8.1 of the CTAP 2.0 specification.
@@ -35,15 +33,19 @@ class CtapHid : public QObject
 public:
     static constexpr int REPORT_BYTES = 64;
 
-    explicit CtapHid(CtapAuthenticator& authenticator, QObject* parent = nullptr);
+    explicit CtapHid(QObject* parent = nullptr);
 
 public slots:
     void receiveReport(const QByteArray& report);
     // The device was unplugged
     void reset();
+    // Ignored if the request was canceled in the meantime
+    void respond(quint64 id, const QByteArray& response);
 
 signals:
     void reportReady(const QByteArray& report);
+    void requestReceived(quint64 id, const QByteArray& message);
+    void requestCanceled();
 
 private:
     enum State
@@ -60,10 +62,10 @@ private:
     void send(quint32 channel, quint8 command, const QByteArray& payload);
     void sendError(quint32 channel, quint8 code);
 
-    CtapAuthenticator& m_authenticator;
     QTimer m_receiveTimer;
     QTimer m_keepaliveTimer;
     State m_state = Idle;
+    quint64 m_requestId = 0;
     quint32 m_nextChannel = 1;
     quint32 m_channel = 0;
     quint8 m_command = 0;

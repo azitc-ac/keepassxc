@@ -44,6 +44,7 @@ private slots:
     void testUnplugClosesPrompt();
     void testWrongSequence();
     void testBusy();
+    void testRespondsWhileBusy();
     void testInvalidRequests();
 };
 

@@ -18,8 +18,7 @@
 #include "TestSecurityKey.h"
 
 #include "browser/CtapAuthenticator.h"
-#include "browser/CtapHid.h"
-#include "browser/UsbIpSecurityKey.h"
+#include "browser/SecurityKeyDevice.h"
 #include "config-keepassx.h"
 #include "core/Database.h"
 #include "core/Entry.h"
@@ -132,7 +131,7 @@ namespace
         QTcpSocket socket;
         quint32 sequence = 0;
 
-        bool plugIn(const UsbIpSecurityKey& key, const QString& busId)
+        bool plugIn(const SecurityKeyDevice& key, const QString& busId)
         {
             socket.connectToHost(QHostAddress::LocalHost, key.port());
             if (!QTest::qWaitFor([&] { return socket.state() == QAbstractSocket::ConnectedState; })) {
@@ -232,8 +231,8 @@ namespace
         FakeBackend backend;
         FakeUi ui;
         CtapAuthenticator authenticator{backend, ui};
-        CtapHid hid{authenticator};
-        UsbIpSecurityKey key;
+        QScopedPointer<SecurityKeyDevice> device{new SecurityKeyDevice()};
+        SecurityKeyDevice& key = *device;
         Computer computer;
         QSharedPointer<Database> db = QSharedPointer<Database>::create();
         quint32 channel = 0;
@@ -241,10 +240,10 @@ namespace
         explicit Fixture(bool plugIn = true)
         {
             backend.databases << db;
-            QObject::connect(&key, &UsbIpSecurityKey::reportReceived, &hid, &CtapHid::receiveReport);
-            QObject::connect(&key, &UsbIpSecurityKey::unplugged, &hid, &CtapHid::reset);
-            QObject::connect(&hid, &CtapHid::reportReady, &key, &UsbIpSecurityKey::sendReport);
-            if (key.listen() && plugIn && computer.plugIn(key, key.busId())) {
+            QObject::connect(&key, &SecurityKeyDevice::requestReceived, &authenticator, &CtapAuthenticator::request);
+            QObject::connect(&key, &SecurityKeyDevice::requestCanceled, &authenticator, &CtapAuthenticator::cancel);
+            QObject::connect(&authenticator, &CtapAuthenticator::finished, &key, &SecurityKeyDevice::respond);
+            if (key.isListening() && plugIn && computer.plugIn(key, key.busId())) {
                 channel = computer.openChannel();
             }
         }
@@ -535,9 +534,9 @@ void TestSecurityKey::testUnplugClosesPrompt()
     f.ui.wait = true;
     f.start(0x02, f.signInParams());
     QTRY_VERIFY(f.ui.pending);
-    f.key.close();
+    f.computer.socket.abort();
+    QTRY_COMPARE(f.ui.canceled, 1);
     QVERIFY(!f.key.isPluggedIn());
-    QCOMPARE(f.ui.canceled, 1);
 }
 
 void TestSecurityKey::testWrongSequence()
@@ -567,6 +566,27 @@ void TestSecurityKey::testBusy()
 
     // Another program must not be able to cancel the request
     f.computer.send(otherChannel, CANCEL, {});
+    f.ui.pending(0);
+    QCOMPARE(f.computer.receive().status(), static_cast<quint8>(0));
+}
+
+void TestSecurityKey::testRespondsWhileBusy()
+{
+    Fixture f;
+    f.registerPasskey();
+    f.ui.wait = true;
+    f.start(0x02, f.signInParams());
+    // Reads without an event loop, so the authenticator is as busy as with a slow user interface.
+    // Windows gives up after a second.
+    auto& socket = f.computer.socket;
+    for (int i = 0; i < 3; ++i) {
+        f.computer.submit(1, 1, 64, {}, {});
+        while (socket.bytesAvailable() < 48 + 64) {
+            QVERIFY(socket.waitForReadyRead(900));
+        }
+        QCOMPARE(static_cast<quint8>(socket.read(48 + 64)[48 + 4]), static_cast<quint8>(KEEPALIVE | 0x80));
+    }
+    QTRY_VERIFY(f.ui.pending);
     f.ui.pending(0);
     QCOMPARE(f.computer.receive().status(), static_cast<quint8>(0));
 }

@@ -38,6 +38,7 @@ if(KPXC_FEATURE_BROWSER)
             NativeMessageInstaller.cpp
             PasskeyProviderHandler.cpp
             PasskeyUtils.cpp
+            SecurityKeyDevice.cpp
             UsbIpSecurityKey.cpp)
 
     if(WIN32)

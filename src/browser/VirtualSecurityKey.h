@@ -19,12 +19,12 @@
 #define KEEPASSXC_VIRTUALSECURITYKEY_H
 
 #include "CtapAuthenticator.h"
-#include "CtapHid.h"
-#include "UsbIpSecurityKey.h"
+#include "SecurityKeyDevice.h"
 
 #include <QDeadlineTimer>
 #include <QHash>
 #include <QPointer>
+#include <QScopedPointer>
 #include <QTimer>
 
 class QDialog;
@@ -51,6 +51,7 @@ public:
 private:
     void update();
     void plugIn();
+    void unplug();
     void ask(const CtapAuthenticator::Prompt& prompt, std::function<void(int)> done) override;
     void cancel() override;
     bool needsPassword(const CtapAuthenticator::Prompt& prompt, const QString& databaseId);
@@ -59,8 +60,7 @@ private:
 
     PasskeyProviderHandler::Backend& m_backend;
     CtapAuthenticator m_authenticator;
-    CtapHid m_hid;
-    UsbIpSecurityKey m_usb;
+    QScopedPointer<SecurityKeyDevice> m_device;
     QTimer m_updateTimer;
     QDeadlineTimer m_retry;
     QPointer<QProcess> m_process;

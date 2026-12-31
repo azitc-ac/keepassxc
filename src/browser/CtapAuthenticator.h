@@ -91,11 +91,12 @@ public:
 
     CtapAuthenticator(PasskeyProviderHandler::Backend& backend, Ui& ui, QObject* parent = nullptr);
 
-    void request(const QByteArray& message);
+    // The ID is only passed on to the response
+    void request(quint64 id, const QByteArray& message);
     void cancel();
 
 signals:
-    void finished(const QByteArray& response);
+    void finished(quint64 id, const QByteArray& response);
 
 private:
     void makeCredential(const QCborMap& params);
@@ -117,6 +118,7 @@ private:
     std::function<void()> m_afterUnlock;
     int m_idlePolls = 0;
     quint64 m_requestId = 0;
+    quint64 m_serial = 0;
     bool m_active = false;
     bool m_saving = false;
 

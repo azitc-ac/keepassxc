@@ -100,10 +100,11 @@ CtapAuthenticator::CtapAuthenticator(PasskeyProviderHandler::Backend& backend, U
     connect(&m_unlockTimer, &QTimer::timeout, this, [this] { pollUnlock(false); });
 }
 
-void CtapAuthenticator::request(const QByteArray& message)
+void CtapAuthenticator::request(quint64 id, const QByteArray& message)
 {
     m_active = true;
-    ++m_requestId;
+    m_requestId = id;
+    ++m_serial;
 
     const auto command = message.isEmpty() ? 0 : static_cast<quint8>(message[0]);
     if (command == GetInfo) {
@@ -349,9 +350,9 @@ QList<CtapAuthenticator::Account> CtapAuthenticator::findAccounts(const QString&
 void CtapAuthenticator::ask(const Prompt& prompt, std::function<void(int)> accepted)
 {
     m_ui.ask(prompt,
-             [this, id = m_requestId, count = prompt.accounts.size(), accepted = std::move(accepted)](int choice) {
+             [this, serial = m_serial, count = prompt.accounts.size(), accepted = std::move(accepted)](int choice) {
                  // The request may have been canceled in the meantime
-                 if (!m_active || id != m_requestId) {
+                 if (!m_active || serial != m_serial) {
                      return;
                  }
                  if (choice < 0 || (count > 0 && choice >= count)) {
@@ -400,5 +401,5 @@ void CtapAuthenticator::finish(Status status, const QCborMap& response)
     if (!response.isEmpty()) {
         message.append(response.toCborValue().toCbor());
     }
-    emit finished(message);
+    emit finished(m_requestId, message);
 }

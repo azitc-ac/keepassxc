@@ -83,12 +83,7 @@ VirtualSecurityKey::VirtualSecurityKey(PasskeyProviderHandler::Backend& backend,
     : QObject(parent)
     , m_backend(backend)
     , m_authenticator(backend, *this)
-    , m_hid(m_authenticator)
 {
-    connect(&m_usb, &UsbIpSecurityKey::reportReceived, &m_hid, &CtapHid::receiveReport);
-    connect(&m_usb, &UsbIpSecurityKey::unplugged, &m_hid, &CtapHid::reset);
-    connect(&m_hid, &CtapHid::reportReady, &m_usb, &UsbIpSecurityKey::sendReport);
-
     m_updateTimer.setInterval(UPDATE_INTERVAL);
     connect(&m_updateTimer, &QTimer::timeout, this, &VirtualSecurityKey::update);
 }
@@ -122,22 +117,37 @@ void VirtualSecurityKey::setEnabled(bool enabled)
 void VirtualSecurityKey::update()
 {
     if (!m_enabled || !isRemoteSession()) {
-        m_usb.close();
+        unplug();
         m_retry = {};
-    } else if (!m_usb.isPluggedIn() && !m_process && m_retry.hasExpired()) {
+    } else if (!(m_device && m_device->isPluggedIn()) && !m_process && m_retry.hasExpired()) {
         plugIn();
+    }
+}
+
+void VirtualSecurityKey::unplug()
+{
+    if (m_device) {
+        m_device.reset();
+        m_authenticator.cancel();
     }
 }
 
 void VirtualSecurityKey::plugIn()
 {
     const auto program = usbIpExecutable();
-    // Start over with a new bus ID
-    m_usb.close();
     m_retry.setRemainingTime(RETRY_DELAY);
-    if (program.isEmpty() || !m_usb.listen()) {
+    if (program.isEmpty()) {
         return;
     }
+    // Start over with a new bus ID
+    unplug();
+    m_device.reset(new SecurityKeyDevice());
+    if (!m_device->isListening()) {
+        return;
+    }
+    connect(m_device.data(), &SecurityKeyDevice::requestReceived, &m_authenticator, &CtapAuthenticator::request);
+    connect(m_device.data(), &SecurityKeyDevice::requestCanceled, &m_authenticator, &CtapAuthenticator::cancel);
+    connect(&m_authenticator, &CtapAuthenticator::finished, m_device.data(), &SecurityKeyDevice::respond);
     auto* process = new QProcess(this);
     m_process = process;
     connect(process, &QProcess::finished, process, [process](int exitCode) {
@@ -154,13 +164,13 @@ void VirtualSecurityKey::plugIn()
     });
     process->start(program,
                    {"--tcp-port",
-                    QString::number(m_usb.port()),
+                    QString::number(m_device->port()),
                     "attach",
                     "--once",
                     "--remote",
                     "127.0.0.1",
                     "--bus-id",
-                    m_usb.busId()});
+                    m_device->busId()});
 }
 
 void VirtualSecurityKey::databaseUnlocked(const QSharedPointer<Database>& db)
@@ -205,6 +215,7 @@ void VirtualSecurityKey::ask(const CtapAuthenticator::Prompt& prompt, std::funct
     auto* dialog = new QDialog();
     m_dialog = dialog;
     dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setMinimumWidth(420);
     dialog->setWindowTitle(tr("KeePassXC - Passkey"));
     dialog->setWindowFlags(dialog->windowFlags() | Qt::WindowStaysOnTopHint);
     auto* layout = new QVBoxLayout(dialog);
@@ -258,13 +269,14 @@ void VirtualSecurityKey::ask(const CtapAuthenticator::Prompt& prompt, std::funct
     layout->addWidget(password);
     auto* error = addText(tr("Wrong password, please try again."));
     error->hide();
-    const auto showPassword = [passwordLabel, password, needsPasswordNow] {
+    const auto showPassword = [dialog, passwordLabel, password, needsPasswordNow] {
         const auto visible = needsPasswordNow();
         passwordLabel->setVisible(visible);
         password->setVisible(visible);
         if (visible) {
             password->setFocus();
         }
+        dialog->adjustSize();
     };
     if (selection) {
         connect(selection, &QComboBox::currentIndexChanged, dialog, showPassword);
@@ -283,6 +295,7 @@ void VirtualSecurityKey::ask(const CtapAuthenticator::Prompt& prompt, std::funct
                     password->clear();
                     password->setFocus();
                     error->show();
+                    dialog->adjustSize();
                     if (++attempts >= MAX_PASSWORD_ATTEMPTS) {
                         dialog->reject();
                     }
