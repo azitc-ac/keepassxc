@@ -53,6 +53,8 @@ public:
     void setNoMigrationPrompt(bool prompt);
     bool allowLocalhostWithPasskeys();
     void setAllowLocalhostWithPasskeys(bool enabled);
+    bool virtualSecurityKey();
+    void setVirtualSecurityKey(bool enabled);
 
     bool useCustomProxy();
     void setUseCustomProxy(bool enabled);

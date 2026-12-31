@@ -321,6 +321,32 @@
         </widget>
        </item>
        <item>
+        <widget class="QCheckBox" name="virtualSecurityKey">
+         <property name="toolTip">
+          <string>Windows does not offer passkeys from KeePassXC in remote desktop sessions. With this option KeePassXC appears as a USB security key there.</string>
+         </property>
+         <property name="text">
+          <string>Offer passkeys as a virtual security key in remote desktop sessions</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="virtualSecurityKeyMissing">
+         <property name="text">
+          <string>The virtual security key needs the USBip driver, which is not installed: &lt;a href=&quot;https://github.com/vadimgrn/usbip-win2/releases&quot;&gt;Download&lt;/a&gt;</string>
+         </property>
+         <property name="wordWrap">
+          <bool>true</bool>
+         </property>
+         <property name="openExternalLinks">
+          <bool>true</bool>
+         </property>
+         <property name="indent">
+          <number>20</number>
+         </property>
+        </widget>
+       </item>
+       <item>
         <widget class="QCheckBox" name="noMigrationPrompt">
          <property name="toolTip">
           <string>Don't display the popup suggesting migration of legacy KeePassHTTP settings.</string>

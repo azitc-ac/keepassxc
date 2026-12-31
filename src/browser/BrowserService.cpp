@@ -28,7 +28,9 @@
 #include "BrowserPasskeysConfirmationDialog.h"
 #include "BrowserSettings.h"
 #ifdef Q_OS_WIN
+#include "ForegroundDialog.h"
 #include "PasskeyProviderServer.h"
+#include "VirtualSecurityKey.h"
 #endif
 #include "PasskeyUtils.h"
 #include "core/EntryAttributes.h"
@@ -56,12 +58,6 @@
 #include <QProgressDialog>
 #include <QStringView>
 #include <QUrl>
-
-#ifdef Q_OS_WIN
-#undef NOMINMAX
-#define NOMINMAX
-#include <windows.h>
-#endif
 
 const QString BrowserService::KEEPASSXCBROWSER_NAME = QStringLiteral("KeePassXC-Browser Settings");
 const QString BrowserService::KEEPASSXCBROWSER_OLD_NAME = QStringLiteral("keepassxc-browser Settings");
@@ -126,44 +122,14 @@ public:
     }
 
 private:
-    // Windows keeps a background process from taking the foreground, unless it shares the input queue of
-    // the window that has it. Without this the dialog stays hidden behind the browser.
     static void raiseUnlockDialog()
     {
         for (auto* widget : QApplication::topLevelWidgets()) {
             auto* dialog = qobject_cast<DatabaseOpenDialog*>(widget);
-            if (!dialog || !dialog->isVisible()) {
-                continue;
+            if (dialog && dialog->isVisible()) {
+                raiseForegroundDialog(dialog);
+                return;
             }
-            const auto ownThread = GetCurrentThreadId();
-            const auto previousWindow = GetForegroundWindow();
-            const auto foregroundThread = GetWindowThreadProcessId(previousWindow, nullptr);
-            const auto attached = foregroundThread != 0 && foregroundThread != ownThread
-                                  && AttachThreadInput(foregroundThread, ownThread, TRUE);
-            const auto window = reinterpret_cast<HWND>(dialog->winId());
-            SetForegroundWindow(window);
-            // The call above gives the dialog the keyboard focus, but can leave it below the browser window
-            constexpr UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
-            SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, flags);
-            SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
-            if (attached) {
-                AttachThreadInput(foregroundThread, ownThread, FALSE);
-            }
-
-            // Windows Hello comes next and only gets the keyboard focus if the calling window has the foreground
-            if (previousWindow && foregroundThread != ownThread) {
-                QObject::connect(
-                    dialog,
-                    &QDialog::finished,
-                    dialog,
-                    [previousWindow] {
-                        if (IsWindow(previousWindow)) {
-                            SetForegroundWindow(previousWindow);
-                        }
-                    },
-                    Qt::SingleShotConnection);
-            }
-            return;
         }
     }
 
@@ -182,6 +148,10 @@ BrowserService::BrowserService()
 #ifdef Q_OS_WIN
     m_passkeyProviderBackend.reset(new PasskeyProviderBackend(this));
     m_passkeyProviderServer.reset(new PasskeyProviderServer(*m_passkeyProviderBackend));
+    m_virtualSecurityKey.reset(new VirtualSecurityKey(*m_passkeyProviderBackend));
+    connect(qApp, &QCoreApplication::aboutToQuit, m_virtualSecurityKey.data(), [this] {
+        m_virtualSecurityKey->setEnabled(false);
+    });
     // This service outlives the application object
     connect(qApp, &QCoreApplication::aboutToQuit, m_passkeyProviderServer.data(), &PasskeyProviderServer::stop);
 #endif
@@ -217,11 +187,13 @@ void BrowserService::setEnabled(bool enabled)
 #ifdef Q_OS_WIN
         m_passkeyProviderServer->start();
         m_passkeyProviderServer->scheduleSync();
+        m_virtualSecurityKey->setEnabled(browserSettings()->virtualSecurityKey());
 #endif
     } else {
         m_browserHost->stop();
 #ifdef Q_OS_WIN
         m_passkeyProviderServer->stop();
+        m_virtualSecurityKey->setEnabled(false);
 #endif
     }
 }
@@ -1864,6 +1836,7 @@ void BrowserService::databaseUnlocked(DatabaseWidget* dbWidget)
         m_browserHost->broadcastClientMessage(msg);
 #ifdef Q_OS_WIN
         m_passkeyProviderServer->scheduleSync();
+        m_virtualSecurityKey->databaseUnlocked(dbWidget->database());
 #endif
     }
 }

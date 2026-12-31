@@ -114,7 +114,9 @@ public:
                                             const QByteArray& clientDataHash,
                                             const QString& privateKeyPem,
                                             const bool beFlag,
-                                            const bool bsFlag);
+                                            const bool bsFlag,
+                                            const bool userPresent = true,
+                                            const bool userVerified = true);
 
     static const QString AAGUID;
 

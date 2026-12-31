@@ -51,6 +51,8 @@ public:
 
     QJsonObject handle(const QJsonObject& request);
 
+    static QString databaseName(const QSharedPointer<Database>& db);
+
     static const QString PEER_VERSION;
 
 private:

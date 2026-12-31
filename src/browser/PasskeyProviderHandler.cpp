@@ -50,12 +50,6 @@ namespace
         return list;
     }
 
-    QString databaseName(const QSharedPointer<Database>& db)
-    {
-        const auto name = db->metadata()->name();
-        return name.isEmpty() ? QFileInfo(db->filePath()).completeBaseName() : name;
-    }
-
     QString databaseId(const QSharedPointer<Database>& db)
     {
         return db->rootGroup()->uuidToHex();
@@ -93,6 +87,12 @@ const QString PasskeyProviderHandler::PEER_VERSION = QStringLiteral("2.1.0");
 PasskeyProviderHandler::PasskeyProviderHandler(Backend& backend)
     : m_backend(backend)
 {
+}
+
+QString PasskeyProviderHandler::databaseName(const QSharedPointer<Database>& db)
+{
+    const auto name = db->metadata()->name();
+    return name.isEmpty() ? QFileInfo(db->filePath()).completeBaseName() : name;
 }
 
 QJsonObject PasskeyProviderHandler::handle(const QJsonObject& request)
@@ -193,8 +193,12 @@ QJsonObject PasskeyProviderHandler::getCredentials(const QJsonObject& request) c
                 {"userHandle", entry->attributes()->value(EntryAttributes::KPEX_PASSKEY_USER_HANDLE)},
                 {"userName", passkeyUtils()->getUsernameFromEntry(entry)},
                 {"title", entry->title()}};
-            if (databases.size() > 1) {
+            const auto includeDatabase = request["includeDatabase"].toBool();
+            if (includeDatabase || databases.size() > 1) {
                 credential["databaseName"] = databaseName(db);
+            }
+            if (includeDatabase) {
+                credential["databaseId"] = databaseId(db);
             }
             credentials.append(credential);
         }
@@ -354,7 +358,9 @@ QJsonObject PasskeyProviderHandler::getAssertion(const QJsonObject& request) con
                 clientDataHash,
                 entry->attributes()->value(EntryAttributes::KPEX_PASSKEY_PRIVATE_KEY_PEM),
                 readFlag(entry, EntryAttributes::KPEX_PASSKEY_FLAG_BE),
-                readFlag(entry, EntryAttributes::KPEX_PASSKEY_FLAG_BS));
+                readFlag(entry, EntryAttributes::KPEX_PASSKEY_FLAG_BS),
+                request["userPresent"].toBool(true),
+                request["userVerified"].toBool(true));
             if (assertion.signature.isEmpty()) {
                 return errorResponse(type, "internal_error", "Could not sign with this passkey");
             }

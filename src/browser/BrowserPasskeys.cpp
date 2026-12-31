@@ -174,10 +174,20 @@ ProviderAssertion BrowserPasskeys::signProviderAssertion(const QString& rpId,
                                                          const QByteArray& clientDataHash,
                                                          const QString& privateKeyPem,
                                                          const bool beFlag,
-                                                         const bool bsFlag)
+                                                         const bool bsFlag,
+                                                         const bool userPresent,
+                                                         const bool userVerified)
 {
     // BS without BE is not allowed
-    const auto authenticatorData = buildAuthenticatorData(rpId, {}, beFlag, beFlag && bsFlag);
+    auto authenticatorData = buildAuthenticatorData(rpId, {}, beFlag, beFlag && bsFlag);
+    auto flags = static_cast<quint8>(authenticatorData[AuthDataOffsets::FLAGS]);
+    if (!userPresent) {
+        flags &= ~(1 << AuthenticatorFlags::UP);
+    }
+    if (!userVerified) {
+        flags &= ~(1 << AuthenticatorFlags::UV);
+    }
+    authenticatorData[AuthDataOffsets::FLAGS] = static_cast<char>(flags);
     return {authenticatorData, signData(authenticatorData + clientDataHash, privateKeyPem)};
 }
 

@@ -62,6 +62,7 @@ class BrowserAction;
 #ifdef Q_OS_WIN
 class PasskeyProviderBackend;
 class PasskeyProviderServer;
+class VirtualSecurityKey;
 #endif
 
 class BrowserService : public QObject
@@ -221,6 +222,7 @@ private:
 #ifdef Q_OS_WIN
     QScopedPointer<PasskeyProviderBackend> m_passkeyProviderBackend;
     QScopedPointer<PasskeyProviderServer> m_passkeyProviderServer;
+    QScopedPointer<VirtualSecurityKey> m_virtualSecurityKey;
 #endif
     QHash<QString, QSharedPointer<BrowserAction>> m_browserClients;
 

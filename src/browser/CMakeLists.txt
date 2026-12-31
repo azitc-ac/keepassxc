@@ -32,13 +32,16 @@ if(KPXC_FEATURE_BROWSER)
             BrowserService.cpp
             BrowserSettings.cpp
             BrowserShared.cpp
+            CtapAuthenticator.cpp
+            CtapHid.cpp
             CustomTableWidget.cpp
             NativeMessageInstaller.cpp
             PasskeyProviderHandler.cpp
-            PasskeyUtils.cpp)
+            PasskeyUtils.cpp
+            UsbIpSecurityKey.cpp)
 
     if(WIN32)
-        list(APPEND browser_SOURCES PasskeyProviderServer.cpp)
+        list(APPEND browser_SOURCES ForegroundDialog.cpp PasskeyProviderServer.cpp VirtualSecurityKey.cpp)
     endif()
 
     add_library(browser STATIC ${browser_SOURCES})

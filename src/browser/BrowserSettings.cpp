@@ -155,6 +155,16 @@ void BrowserSettings::setAllowLocalhostWithPasskeys(bool enabled)
     config()->set(Config::Browser_AllowLocalhostWithPasskeys, enabled);
 }
 
+bool BrowserSettings::virtualSecurityKey()
+{
+    return config()->get(Config::Browser_VirtualSecurityKey).toBool();
+}
+
+void BrowserSettings::setVirtualSecurityKey(bool enabled)
+{
+    config()->set(Config::Browser_VirtualSecurityKey, enabled);
+}
+
 bool BrowserSettings::useCustomProxy()
 {
     return config()->get(Config::Browser_UseCustomProxy).toBool();

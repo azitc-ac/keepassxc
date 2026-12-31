@@ -19,6 +19,9 @@
 #include "ui_BrowserSettingsWidget.h"
 
 #include "BrowserSettings.h"
+#ifdef Q_OS_WIN
+#include "VirtualSecurityKey.h"
+#endif
 #include "config-keepassx.h"
 #include "gui/styles/StateColorPalette.h"
 
@@ -114,6 +117,13 @@ void BrowserSettingsWidget::loadSettings()
     m_ui->searchInAllDatabases->setChecked(settings->searchInAllDatabases());
     m_ui->supportKphFields->setChecked(settings->supportKphFields());
     m_ui->allowLocalhostWithPasskeys->setChecked(settings->allowLocalhostWithPasskeys());
+    m_ui->virtualSecurityKey->setChecked(settings->virtualSecurityKey());
+#ifdef Q_OS_WIN
+    m_ui->virtualSecurityKeyMissing->setVisible(!VirtualSecurityKey::isDriverInstalled());
+#else
+    m_ui->virtualSecurityKey->hide();
+    m_ui->virtualSecurityKeyMissing->hide();
+#endif
     m_ui->noMigrationPrompt->setChecked(settings->noMigrationPrompt());
     m_ui->useCustomProxy->setChecked(settings->useCustomProxy());
     m_ui->customProxyLocation->setText(settings->replaceHomePath(settings->customProxyLocation()));
@@ -240,6 +250,7 @@ void BrowserSettingsWidget::saveSettings()
     settings->setSearchInAllDatabases(m_ui->searchInAllDatabases->isChecked());
     settings->setSupportKphFields(m_ui->supportKphFields->isChecked());
     settings->setAllowLocalhostWithPasskeys(m_ui->allowLocalhostWithPasskeys->isChecked());
+    settings->setVirtualSecurityKey(m_ui->virtualSecurityKey->isChecked());
     settings->setNoMigrationPrompt(m_ui->noMigrationPrompt->isChecked());
 
 #ifdef QT_DEBUG
