@@ -131,14 +131,16 @@ private:
     static void raiseUnlockDialog()
     {
         for (auto* widget : QApplication::topLevelWidgets()) {
-            if (!qobject_cast<DatabaseOpenDialog*>(widget) || !widget->isVisible()) {
+            auto* dialog = qobject_cast<DatabaseOpenDialog*>(widget);
+            if (!dialog || !dialog->isVisible()) {
                 continue;
             }
             const auto ownThread = GetCurrentThreadId();
-            const auto foregroundThread = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
+            const auto previousWindow = GetForegroundWindow();
+            const auto foregroundThread = GetWindowThreadProcessId(previousWindow, nullptr);
             const auto attached = foregroundThread != 0 && foregroundThread != ownThread
                                   && AttachThreadInput(foregroundThread, ownThread, TRUE);
-            const auto window = reinterpret_cast<HWND>(widget->winId());
+            const auto window = reinterpret_cast<HWND>(dialog->winId());
             SetForegroundWindow(window);
             // The call above gives the dialog the keyboard focus, but can leave it below the browser window
             constexpr UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
@@ -146,6 +148,20 @@ private:
             SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
             if (attached) {
                 AttachThreadInput(foregroundThread, ownThread, FALSE);
+            }
+
+            // Windows Hello comes next and only gets the keyboard focus if the calling window has the foreground
+            if (previousWindow && foregroundThread != ownThread) {
+                QObject::connect(
+                    dialog,
+                    &QDialog::finished,
+                    dialog,
+                    [previousWindow] {
+                        if (IsWindow(previousWindow)) {
+                            SetForegroundWindow(previousWindow);
+                        }
+                    },
+                    Qt::SingleShotConnection);
             }
             return;
         }
