@@ -19,6 +19,10 @@
 #define KEEPASSXC_FOREGROUNDDIALOG_H
 
 class QDialog;
+class QWidget;
+
+// Brings a visible window to the front and gives it the keyboard focus, even from the background. Windows only.
+void raiseForegroundWindow(QWidget* widget);
 
 /**
  * Brings a visible dialog in front of the browser that asked for a passkey and gives it the keyboard focus.

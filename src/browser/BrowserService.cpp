@@ -99,6 +99,16 @@ public:
 
     bool requestUnlock(bool show) override
     {
+        const auto dbWidget = m_service->m_currentDatabaseWidget;
+        if (!dbWidget || !dbWidget->isLocked()) {
+            // There is nothing to unlock, so the user has to open a database first
+            if (show) {
+                raiseForegroundWindow(getMainWindow());
+                // The call above can hide the window, if it is minimized to the system tray
+                getMainWindow()->bringToFront();
+            }
+            return false;
+        }
         if (show) {
             m_service->openDatabase(true);
             raiseUnlockDialog();

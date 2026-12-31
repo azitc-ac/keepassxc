@@ -17,95 +17,55 @@
 
 #include "ForegroundDialog.h"
 
-#include <QDeadlineTimer>
 #include <QDialog>
-#include <QSet>
-#include <QTimer>
-
-#include <chrono>
 
 #undef NOMINMAX
 #define NOMINMAX
 #include <windows.h>
 
-namespace
+// Windows keeps a background process from taking the foreground, unless it shares the input queue of
+// the window that has it. Without this the dialog stays hidden behind the browser.
+void raiseForegroundWindow(QWidget* widget)
 {
-    using namespace std::chrono_literals;
-
-    // Windows keeps a background process from taking the foreground, unless it shares the input queue of
-    // the window that has it. Without this the dialog stays hidden behind the browser.
-    bool takeForeground(HWND window, HWND previousWindow)
-    {
-        const auto ownThread = GetCurrentThreadId();
-        const auto foregroundThread = GetWindowThreadProcessId(previousWindow, nullptr);
-        const auto attached = foregroundThread != 0 && foregroundThread != ownThread
-                              && AttachThreadInput(foregroundThread, ownThread, TRUE);
-        SetForegroundWindow(window);
-        // The call above gives the dialog the keyboard focus, but can leave it below the browser window
-        constexpr UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
-        SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, flags);
-        SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
-        if (attached) {
-            AttachThreadInput(foregroundThread, ownThread, FALSE);
-        }
-        return GetForegroundWindow() == window;
+    const auto ownThread = GetCurrentThreadId();
+    const auto foregroundThread = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
+    const auto attached = foregroundThread != 0 && foregroundThread != ownThread
+                          && AttachThreadInput(foregroundThread, ownThread, TRUE);
+    const auto window = reinterpret_cast<HWND>(widget->winId());
+    SetForegroundWindow(window);
+    // The call above gives the dialog the keyboard focus, but can leave it below the browser window
+    constexpr UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+    SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, flags);
+    SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
+    if (attached) {
+        AttachThreadInput(foregroundThread, ownThread, FALSE);
     }
-
-    class ForegroundKeeper : public QTimer
-    {
-    public:
-        explicit ForegroundKeeper(QDialog* dialog)
-            : QTimer(dialog)
-            , m_window(reinterpret_cast<HWND>(dialog->winId()))
-        {
-            // Windows Hello comes next and only gets the keyboard focus if the calling window has the foreground
-            connect(dialog, &QDialog::finished, this, [this] {
-                if (m_previousWindow && IsWindow(m_previousWindow)) {
-                    SetForegroundWindow(m_previousWindow);
-                }
-                stop();
-                disconnect(sender(), nullptr, this, nullptr);
-                deleteLater();
-            });
-            connect(this, &QTimer::timeout, this, &ForegroundKeeper::check);
-            check();
-            start(100ms);
-        }
-
-    private:
-        // The security dialog of Windows can open after ours and would then cover it and receive the password.
-        // Every window is only pushed back once, so that the user can still switch to it.
-        void check()
-        {
-            const auto current = GetForegroundWindow();
-            DWORD process = 0;
-            GetWindowThreadProcessId(current, &process);
-            const auto own = process == GetCurrentProcessId();
-            if (current && current != m_window && !m_seen.contains(current) && (!own || !isActive())) {
-                if (!own) {
-                    m_previousWindow = current;
-                }
-                if (takeForeground(m_window, current)) {
-                    m_seen.insert(current);
-                }
-            }
-            if (m_deadline.hasExpired()) {
-                stop();
-            }
-        }
-
-        HWND m_window;
-        HWND m_previousWindow = nullptr;
-        QSet<HWND> m_seen;
-        QDeadlineTimer m_deadline{10s};
-    };
-} // namespace
+    // The security dialog of Windows does not share its input queue, but a restored window can replace it.
+    // Otherwise it would receive the password that the user types.
+    if (GetForegroundWindow() != window) {
+        ShowWindow(window, SW_MINIMIZE);
+        ShowWindow(window, SW_RESTORE);
+        SetForegroundWindow(window);
+    }
+}
 
 void raiseForegroundDialog(QDialog* dialog)
 {
-    // Some dialogs are used again
-    for (auto* timer : dialog->findChildren<QTimer*>(Qt::FindDirectChildrenOnly)) {
-        delete dynamic_cast<ForegroundKeeper*>(timer);
+    const auto previousWindow = GetForegroundWindow();
+    const auto previousThread = GetWindowThreadProcessId(previousWindow, nullptr);
+    raiseForegroundWindow(dialog);
+
+    // Windows Hello comes next and only gets the keyboard focus if the calling window has the foreground
+    if (previousWindow && previousThread != GetCurrentThreadId()) {
+        QObject::connect(
+            dialog,
+            &QDialog::finished,
+            dialog,
+            [previousWindow] {
+                if (IsWindow(previousWindow)) {
+                    SetForegroundWindow(previousWindow);
+                }
+            },
+            Qt::SingleShotConnection);
     }
-    new ForegroundKeeper(dialog);
 }
