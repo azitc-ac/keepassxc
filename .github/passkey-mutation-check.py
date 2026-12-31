@@ -1,4 +1,5 @@
 """Breaks the code on purpose and checks that the matching test notices. Restores the sources afterwards."""
+import pathlib
 import subprocess
 import sys
 
@@ -19,10 +20,16 @@ for path, old, new, test in MUTATIONS:
         open(path, "w", encoding="utf-8", newline="").write(original.replace(old, new))
         subprocess.run(["cmake", "--build", "build", "--config", "Release", "--target", "testpasskeyprovider",
                         "--parallel"], check=True, stdout=subprocess.DEVNULL)
-        result = subprocess.run(["ctest", "--test-dir", "build", "-C", "Release", "-R", "^testpasskeyprovider$",
-                                 "--output-on-failure", "--no-tests=error"], capture_output=True, text=True)
-        caught = result.returncode != 0 and f"FAIL!  : TestPasskeyProvider::{test}" in result.stdout
-        print(f"{'caught' if caught else 'MISSED'}: {test}", flush=True)
+        # ctest does not pass on the log of the test on Windows, so run it directly
+        exe = next(pathlib.Path("build").rglob("testpasskeyprovider.exe"))
+        log = pathlib.Path("mutation.txt").resolve()
+        log.unlink(missing_ok=True)
+        code = subprocess.run([str(exe.resolve()), "-o", f"{log},txt"], timeout=120).returncode
+        text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+        caught = code != 0 and f"FAIL!  : TestPasskeyProvider::{test}" in text
+        print(f"{'caught' if caught else 'MISSED'}: {test} (exit code {code})", flush=True)
+        if not caught:
+            print(exe, text[-3000:], sep="\n", flush=True)
         missed += not caught
     finally:
         open(path, "w", encoding="utf-8", newline="").write(original)
