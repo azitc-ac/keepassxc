@@ -138,8 +138,12 @@ private:
             const auto foregroundThread = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
             const auto attached = foregroundThread != 0 && foregroundThread != ownThread
                                   && AttachThreadInput(foregroundThread, ownThread, TRUE);
-            SetForegroundWindow(reinterpret_cast<HWND>(widget->winId()));
-            widget->activateWindow();
+            const auto window = reinterpret_cast<HWND>(widget->winId());
+            SetForegroundWindow(window);
+            // The call above gives the dialog the keyboard focus, but can leave it below the browser window
+            constexpr UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+            SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, flags);
+            SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
             if (attached) {
                 AttachThreadInput(foregroundThread, ownThread, FALSE);
             }
