@@ -19,34 +19,52 @@
 
 #include <QDialog>
 
+#include <future>
+#include <thread>
+
 #undef NOMINMAX
 #define NOMINMAX
 #include <windows.h>
 
-// Windows keeps a background process from taking the foreground, unless it shares the input queue of
-// the window that has it. Without this the dialog stays hidden behind the browser.
+// Windows keeps a background process from taking the foreground. A window that is restored right after it was
+// minimized gets it anyway, if it is the active window of its thread. This needs a separate thread with an invisible
+// window, as minimizing our own windows could hide them in the system tray or lock the databases.
 void raiseForegroundWindow(QWidget* widget)
 {
-    const auto ownThread = GetCurrentThreadId();
-    const auto foregroundThread = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
-    const auto attached = foregroundThread != 0 && foregroundThread != ownThread
-                          && AttachThreadInput(foregroundThread, ownThread, TRUE);
+    std::promise<void> ready;
+    std::promise<void> done;
+    std::thread helper([&ready, finished = done.get_future()] {
+        const auto window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW,
+                                            L"STATIC",
+                                            L"KeePassXC",
+                                            WS_POPUP,
+                                            0,
+                                            0,
+                                            1,
+                                            1,
+                                            nullptr,
+                                            nullptr,
+                                            nullptr,
+                                            nullptr);
+        SetLayeredWindowAttributes(window, 0, 0, LWA_ALPHA);
+        ShowWindow(window, SW_SHOW);
+        ShowWindow(window, SW_MINIMIZE);
+        ShowWindow(window, SW_RESTORE);
+        ready.set_value();
+        finished.wait();
+        DestroyWindow(window);
+    });
+    ready.get_future().wait();
+
+    // Now this process has the foreground and can pass it on
     const auto window = reinterpret_cast<HWND>(widget->winId());
     SetForegroundWindow(window);
-    // The call above gives the dialog the keyboard focus, but can leave it below the browser window
+    // The call above gives the window the keyboard focus, but can leave it below the browser window
     constexpr UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
     SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, flags);
     SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
-    if (attached) {
-        AttachThreadInput(foregroundThread, ownThread, FALSE);
-    }
-    // The security dialog of Windows does not share its input queue, but a restored window can replace it.
-    // Otherwise it would receive the password that the user types.
-    if (GetForegroundWindow() != window) {
-        ShowWindow(window, SW_MINIMIZE);
-        ShowWindow(window, SW_RESTORE);
-        SetForegroundWindow(window);
-    }
+    done.set_value();
+    helper.join();
 }
 
 void raiseForegroundDialog(QDialog* dialog)

@@ -103,9 +103,8 @@ public:
         if (!dbWidget || !dbWidget->isLocked()) {
             // There is nothing to unlock, so the user has to open a database first
             if (show) {
-                raiseForegroundWindow(getMainWindow());
-                // The call above can hide the window, if it is minimized to the system tray
                 getMainWindow()->bringToFront();
+                raiseForegroundWindow(getMainWindow());
             }
             return false;
         }
