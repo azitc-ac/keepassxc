@@ -59,6 +59,10 @@ struct EntryParameters
 class DatabaseWidget;
 class BrowserHost;
 class BrowserAction;
+#ifdef Q_OS_WIN
+class PasskeyProviderBackend;
+class PasskeyProviderServer;
+#endif
 
 class BrowserService : public QObject
 {
@@ -66,6 +70,7 @@ class BrowserService : public QObject
 
 public:
     explicit BrowserService();
+    ~BrowserService() override;
     static BrowserService* instance();
 
     void setEnabled(bool enabled);
@@ -213,6 +218,10 @@ private:
     void updateWindowState();
 
     QPointer<BrowserHost> m_browserHost;
+#ifdef Q_OS_WIN
+    QScopedPointer<PasskeyProviderBackend> m_passkeyProviderBackend;
+    QScopedPointer<PasskeyProviderServer> m_passkeyProviderServer;
+#endif
     QHash<QString, QSharedPointer<BrowserAction>> m_browserClients;
 
     bool m_dialogActive;
@@ -225,6 +234,9 @@ private:
 
     Q_DISABLE_COPY(BrowserService);
 
+#ifdef Q_OS_WIN
+    friend class PasskeyProviderBackend;
+#endif
     friend class TestBrowser;
     friend class TestPasskeys;
 };

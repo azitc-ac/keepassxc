@@ -27,6 +27,9 @@
 #include "BrowserPasskeysClient.h"
 #include "BrowserPasskeysConfirmationDialog.h"
 #include "BrowserSettings.h"
+#ifdef Q_OS_WIN
+#include "PasskeyProviderServer.h"
+#endif
 #include "PasskeyUtils.h"
 #include "core/EntryAttributes.h"
 #include "core/Tools.h"
@@ -39,6 +42,7 @@
 #include "gui/osutils/macutils/MacUtils.h"
 #endif
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QCryptographicHash>
 #include <QHostAddress>
@@ -71,6 +75,53 @@ const QString BrowserService::OPTION_RESTRICT_KEY = QStringLiteral("BrowserRestr
 
 Q_GLOBAL_STATIC(BrowserService, s_browserService);
 
+#ifdef Q_OS_WIN
+class PasskeyProviderBackend : public PasskeyProviderHandler::Backend
+{
+public:
+    explicit PasskeyProviderBackend(BrowserService* service)
+        : m_service(service)
+    {
+    }
+
+    QList<QSharedPointer<Database>> openDatabases() override
+    {
+        auto databases = m_service->getOpenDatabases();
+        const auto index = databases.indexOf(m_service->getDatabase());
+        if (index > 0) {
+            databases.move(index, 0);
+        }
+        return databases;
+    }
+
+    bool requestUnlock(bool show) override
+    {
+        if (show) {
+            m_service->openDatabase(true);
+        }
+        // Reset as soon as the dialog is closed
+        return m_service->m_bringToFrontRequested;
+    }
+
+    bool saveDatabase(const QSharedPointer<Database>& db) override
+    {
+        for (auto* dbWidget : getMainWindow()->getOpenDatabases()) {
+            if (!dbWidget->isLocked() && dbWidget->database() == db) {
+                const auto saved = dbWidget->save();
+                if (saved) {
+                    m_service->m_passkeyProviderServer->scheduleSync();
+                }
+                return saved;
+            }
+        }
+        return false;
+    }
+
+private:
+    BrowserService* m_service;
+};
+#endif
+
 BrowserService::BrowserService()
     : QObject()
     , m_browserHost(new BrowserHost)
@@ -79,6 +130,13 @@ BrowserService::BrowserService()
     , m_prevWindowState(WindowState::Normal)
     , m_keepassBrowserUUID(Tools::hexToUuid("de887cc3036343b8974b5911b8816224"))
 {
+#ifdef Q_OS_WIN
+    m_passkeyProviderBackend.reset(new PasskeyProviderBackend(this));
+    m_passkeyProviderServer.reset(new PasskeyProviderServer(*m_passkeyProviderBackend));
+    // This service outlives the application object
+    connect(qApp, &QCoreApplication::aboutToQuit, m_passkeyProviderServer.data(), &PasskeyProviderServer::stop);
+#endif
+
     connect(m_browserHost, &BrowserHost::clientMessageReceived, this, &BrowserService::processClientMessage);
     connect(getMainWindow(), &MainWindow::databaseUnlocked, this, &BrowserService::databaseUnlocked);
     connect(getMainWindow(), &MainWindow::databaseLocked, this, &BrowserService::databaseLocked);
@@ -90,6 +148,8 @@ BrowserService::BrowserService()
 
     setEnabled(browserSettings()->isEnabled());
 }
+
+BrowserService::~BrowserService() = default;
 
 BrowserService* BrowserService::instance()
 {
@@ -105,8 +165,15 @@ void BrowserService::setEnabled(bool enabled)
         }
 
         m_browserHost->start();
+#ifdef Q_OS_WIN
+        m_passkeyProviderServer->start();
+        m_passkeyProviderServer->scheduleSync();
+#endif
     } else {
         m_browserHost->stop();
+#ifdef Q_OS_WIN
+        m_passkeyProviderServer->stop();
+#endif
     }
 }
 
@@ -1746,6 +1813,9 @@ void BrowserService::databaseUnlocked(DatabaseWidget* dbWidget)
         QJsonObject msg;
         msg["action"] = QString("database-unlocked");
         m_browserHost->broadcastClientMessage(msg);
+#ifdef Q_OS_WIN
+        m_passkeyProviderServer->scheduleSync();
+#endif
     }
 }
 

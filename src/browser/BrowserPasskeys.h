@@ -29,6 +29,7 @@
 #define DEFAULT_BS_FLAG true
 #define ID_BYTES 32
 #define HASH_BYTES 32
+#define P256_COORDINATE_BYTES 32
 #define RSA_BITS 2048
 #define RSA_EXPONENT 65537
 
@@ -66,6 +67,20 @@ struct AttestationKeyPair
     QByteArray spkiPublicKey;
 };
 
+// Results for a system passkey provider, which builds the WebAuthn responses itself
+struct ProviderKey
+{
+    QString credentialId;
+    QByteArray coseKey;
+    QByteArray privateKeyPem;
+};
+
+struct ProviderAssertion
+{
+    QByteArray authenticatorData;
+    QByteArray signature;
+};
+
 // Predefined variables used for testing the class
 struct TestingVariables
 {
@@ -92,6 +107,14 @@ public:
                                             const QString& privateKeyPem,
                                             const bool beFlag = DEFAULT_BE_FLAG,
                                             const bool bsFlag = DEFAULT_BE_FLAG);
+
+    ProviderKey createProviderKey(int alg);
+    // The system only passes on the SHA-256 hash of the client data
+    ProviderAssertion signProviderAssertion(const QString& rpId,
+                                            const QByteArray& clientDataHash,
+                                            const QString& privateKeyPem,
+                                            const bool beFlag,
+                                            const bool bsFlag);
 
     static const QString AAGUID;
 
@@ -124,6 +147,7 @@ private:
     AttestationKeyPair buildCredentialPrivateKey(int alg, const TestingVariables& testingVariables = {});
     QByteArray
     buildSignature(const QByteArray& authenticatorData, const QByteArray& clientData, const QString& privateKeyPem);
+    QByteArray signData(const QByteArray& attToBeSigned, const QString& privateKeyPem);
     QJsonObject parseAuthData(const QByteArray& authData) const;
     QJsonObject parseFlags(const QByteArray& flags) const;
     char setFlagsFromJson(const QJsonObject& flags) const;

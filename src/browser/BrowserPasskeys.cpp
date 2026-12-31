@@ -159,6 +159,28 @@ QJsonObject BrowserPasskeys::buildGetPublicKeyCredential(const QJsonObject& asse
     return publicKeyCredential;
 }
 
+ProviderKey BrowserPasskeys::createProviderKey(int alg)
+{
+    const auto keyPair = buildCredentialPrivateKey(alg);
+    if (keyPair.cborEncodedPublicKey.isEmpty() || keyPair.privateKeyPem.isEmpty()) {
+        return {};
+    }
+    return {browserMessageBuilder()->getRandomBytesAsBase64(ID_BYTES),
+            keyPair.cborEncodedPublicKey,
+            keyPair.privateKeyPem};
+}
+
+ProviderAssertion BrowserPasskeys::signProviderAssertion(const QString& rpId,
+                                                         const QByteArray& clientDataHash,
+                                                         const QString& privateKeyPem,
+                                                         const bool beFlag,
+                                                         const bool bsFlag)
+{
+    // BS without BE is not allowed
+    const auto authenticatorData = buildAuthenticatorData(rpId, {}, beFlag, beFlag && bsFlag);
+    return {authenticatorData, signData(authenticatorData + clientDataHash, privateKeyPem)};
+}
+
 // https://w3c.github.io/webauthn/#attestation-object
 QByteArray BrowserPasskeys::buildAttestationObject(const QJsonObject& credentialCreationOptions,
                                                    const QString& extensions,
@@ -262,8 +284,9 @@ AttestationKeyPair BrowserPasskeys::buildCredentialPrivateKey(int alg, const Tes
                 const auto& publicPoint = privateKey.public_point();
                 auto x = publicPoint.get_affine_x();
                 auto y = publicPoint.get_affine_y();
-                firstPart = bigIntToQByteArray(x);
-                secondPart = bigIntToQByteArray(y);
+                // Coordinates have a fixed length, see https://www.rfc-editor.org/rfc/rfc9053#section-7.1.1
+                firstPart = bigIntToQByteArray(x).rightJustified(P256_COORDINATE_BYTES, '\0');
+                secondPart = bigIntToQByteArray(y).rightJustified(P256_COORDINATE_BYTES, '\0');
 
                 auto publicKey =
                     Botan::ECDSA_PublicKey(privateKey.algorithm_identifier(), privateKey.public_key_bits());
@@ -338,14 +361,17 @@ QByteArray BrowserPasskeys::buildSignature(const QByteArray& authenticatorData,
                                            const QString& privateKeyPem)
 {
     const auto clientDataHash = browserMessageBuilder()->getSha256Hash(clientData);
-    const auto attToBeSigned = authenticatorData + clientDataHash;
+    return signData(authenticatorData + clientDataHash, privateKeyPem);
+}
 
+QByteArray BrowserPasskeys::signData(const QByteArray& attToBeSigned, const QString& privateKeyPem)
+{
     try {
         const auto privateKeyArray = privateKeyPem.toUtf8();
         Botan::DataSource_Memory dataSource(reinterpret_cast<const uint8_t*>(privateKeyArray.constData()),
                                             privateKeyArray.size());
 
-        const auto key = Botan::PKCS8::load_key(dataSource).release();
+        const auto key = Botan::PKCS8::load_key(dataSource);
         const auto privateKeyBytes = key->private_key_bits();
         const auto algName = key->algo_name();
         const auto algId = key->algorithm_identifier();

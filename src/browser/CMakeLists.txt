@@ -34,7 +34,12 @@ if(KPXC_FEATURE_BROWSER)
             BrowserShared.cpp
             CustomTableWidget.cpp
             NativeMessageInstaller.cpp
+            PasskeyProviderHandler.cpp
             PasskeyUtils.cpp)
+
+    if(WIN32)
+        list(APPEND browser_SOURCES PasskeyProviderServer.cpp)
+    endif()
 
     add_library(browser STATIC ${browser_SOURCES})
     target_link_libraries(browser Qt6::Core Qt6::Concurrent Qt6::Widgets Qt6::Network ${BOTAN_LIBRARIES})
