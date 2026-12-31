@@ -261,6 +261,8 @@ void TestPasskeyProvider::testRecycledEntryIsIgnored()
     const auto id = f.create()["credentialId"].toString();
     f.db->metadata()->setRecycleBinEnabled(true);
     f.db->recycleEntry(f.db->rootGroup()->entriesRecursive().first());
+    // The recycle bin is not searched by default, which would hide its entries as well
+    f.db->metadata()->recycleBin()->setSearchingEnabled(Group::Enable);
 
     QVERIFY(f.handler.handle({{"type", "get_credentials"}})["credentials"].toArray().isEmpty());
     QCOMPARE(f.signIn({id}, testHash())["errorCode"].toString(), QString("not_found"));
