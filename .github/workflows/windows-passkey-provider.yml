@@ -63,3 +63,8 @@ jobs:
           name: KeePassXC-passkey-prototype
           path: build/*.zip
           if-no-files-found: error
+
+      - name: Check that the tests notice broken code
+        run: |
+          $env:PATH = "C:\Qt\$env:QT_VERSION\msvc2022_64\bin;$env:GITHUB_WORKSPACE\build\vcpkg_installed\x64-windows\bin;$env:PATH"
+          python .github/passkey-mutation-check.py

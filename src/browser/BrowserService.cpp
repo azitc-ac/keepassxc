@@ -33,6 +33,7 @@
 #include "PasskeyUtils.h"
 #include "core/EntryAttributes.h"
 #include "core/Tools.h"
+#include "gui/DatabaseOpenDialog.h"
 #include "gui/MainWindow.h"
 #include "gui/MessageBox.h"
 #include "gui/UrlTools.h"
@@ -55,6 +56,12 @@
 #include <QProgressDialog>
 #include <QStringView>
 #include <QUrl>
+
+#ifdef Q_OS_WIN
+#undef NOMINMAX
+#define NOMINMAX
+#include <windows.h>
+#endif
 
 const QString BrowserService::KEEPASSXCBROWSER_NAME = QStringLiteral("KeePassXC-Browser Settings");
 const QString BrowserService::KEEPASSXCBROWSER_OLD_NAME = QStringLiteral("keepassxc-browser Settings");
@@ -98,6 +105,7 @@ public:
     {
         if (show) {
             m_service->openDatabase(true);
+            raiseUnlockDialog();
         }
         // Reset as soon as the dialog is closed
         return m_service->m_bringToFrontRequested;
@@ -118,6 +126,27 @@ public:
     }
 
 private:
+    // Windows keeps a background process from taking the foreground, unless it shares the input queue of
+    // the window that has it. Without this the dialog stays hidden behind the browser.
+    static void raiseUnlockDialog()
+    {
+        for (auto* widget : QApplication::topLevelWidgets()) {
+            if (!qobject_cast<DatabaseOpenDialog*>(widget) || !widget->isVisible()) {
+                continue;
+            }
+            const auto ownThread = GetCurrentThreadId();
+            const auto foregroundThread = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
+            const auto attached = foregroundThread != 0 && foregroundThread != ownThread
+                                  && AttachThreadInput(foregroundThread, ownThread, TRUE);
+            SetForegroundWindow(reinterpret_cast<HWND>(widget->winId()));
+            widget->activateWindow();
+            if (attached) {
+                AttachThreadInput(foregroundThread, ownThread, FALSE);
+            }
+            return;
+        }
+    }
+
     BrowserService* m_service;
 };
 #endif

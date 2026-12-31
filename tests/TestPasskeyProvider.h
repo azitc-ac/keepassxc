@@ -28,6 +28,7 @@ private slots:
     void initTestCase();
     void testLockedDatabase();
     void testUnlock();
+    void testDatabaseName();
     void testCreateAndSignIn_data();
     void testCreateAndSignIn();
     void testCreateSavesDatabase();

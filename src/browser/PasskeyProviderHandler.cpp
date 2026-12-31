@@ -25,6 +25,7 @@
 #include "core/Metadata.h"
 #include "core/Tools.h"
 
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QUrl>
 #include <QUuid>
@@ -52,7 +53,7 @@ namespace
     QString databaseName(const QSharedPointer<Database>& db)
     {
         const auto name = db->metadata()->name();
-        return name.isEmpty() ? QStringLiteral("(unnamed)") : name;
+        return name.isEmpty() ? QFileInfo(db->filePath()).completeBaseName() : name;
     }
 
     QString databaseId(const QSharedPointer<Database>& db)

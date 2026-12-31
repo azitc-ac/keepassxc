@@ -140,6 +140,18 @@ void TestPasskeyProvider::testUnlock()
     QVERIFY(ask(false)["unlocked"].toBool());
 }
 
+void TestPasskeyProvider::testDatabaseName()
+{
+    Fixture f;
+    const auto name = [&] {
+        return f.handler.handle({{"type", "get_databases"}})["databases"].toArray()[0].toObject()["name"].toString();
+    };
+    f.db->setFilePath("/some/where/Private.kdbx");
+    QCOMPARE(name(), QString("Private"));
+    f.db->metadata()->setName("My passwords");
+    QCOMPARE(name(), QString("My passwords"));
+}
+
 void TestPasskeyProvider::testCreateAndSignIn_data()
 {
     QTest::addColumn<int>("algorithm");
