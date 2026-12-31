@@ -445,9 +445,10 @@ void TestSecurityKey::testDeclined()
     const auto id = Fixture::credentialId(f.registerPasskey());
     f.ui.choice = -1;
     const auto denied = f.signIn(id);
-    QCOMPARE(denied.status(), static_cast<quint8>(CtapAuthenticator::OperationDenied));
+    // Not 0x27, Windows would show the prompt again and again
+    QCOMPARE(denied.status(), static_cast<quint8>(0x2F));
     QCOMPARE(denied.payload.size(), 1);
-    QCOMPARE(f.registerPasskey(-7, "bob").status(), static_cast<quint8>(CtapAuthenticator::OperationDenied));
+    QCOMPARE(f.registerPasskey(-7, "bob").status(), static_cast<quint8>(CtapAuthenticator::UserActionTimeout));
     QCOMPARE(f.db->rootGroup()->entriesRecursive().size(), 1);
 }
 
@@ -478,7 +479,7 @@ void TestSecurityKey::testExcludedPasskeyNeedsConsent()
     const QCborMap exclude{{5, QCborArray{descriptor(id)}}};
     QCOMPARE(f.registerPasskey(-7, "alice", exclude).status(), static_cast<quint8>(CtapAuthenticator::CredentialExcluded));
     f.ui.choice = -1;
-    QCOMPARE(f.registerPasskey(-7, "alice", exclude).status(), static_cast<quint8>(CtapAuthenticator::OperationDenied));
+    QCOMPARE(f.registerPasskey(-7, "alice", exclude).status(), static_cast<quint8>(CtapAuthenticator::UserActionTimeout));
     QCOMPARE(f.db->rootGroup()->entriesRecursive().size(), 1);
 }
 
@@ -504,7 +505,7 @@ void TestSecurityKey::testUnlockCanceled()
     f.start(0x02, f.signInParams());
     QCOMPARE(f.computer.receive(false).command, KEEPALIVE);
     f.backend.dialogOpen = false;
-    QCOMPARE(f.computer.receive().status(), static_cast<quint8>(CtapAuthenticator::OperationDenied));
+    QCOMPARE(f.computer.receive().status(), static_cast<quint8>(CtapAuthenticator::UserActionTimeout));
 }
 
 void TestSecurityKey::testCancel()
@@ -524,7 +525,7 @@ void TestSecurityKey::testCancel()
     QTRY_COMPARE(f.ui.prompts.size(), 3);
     late(0);
     f.ui.pending(-1);
-    QCOMPARE(f.computer.receive().status(), static_cast<quint8>(CtapAuthenticator::OperationDenied));
+    QCOMPARE(f.computer.receive().status(), static_cast<quint8>(CtapAuthenticator::UserActionTimeout));
 }
 
 void TestSecurityKey::testUnplugClosesPrompt()

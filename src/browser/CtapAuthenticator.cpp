@@ -76,7 +76,7 @@ namespace
             return CtapAuthenticator::Success;
         }
         if (code == "db_locked") {
-            return CtapAuthenticator::OperationDenied;
+            return CtapAuthenticator::UserActionTimeout;
         }
         if (code == "duplicate") {
             return CtapAuthenticator::CredentialExcluded;
@@ -355,7 +355,7 @@ void CtapAuthenticator::ask(const Prompt& prompt, std::function<void(int)> accep
                      return;
                  }
                  if (choice < 0 || (count > 0 && choice >= count)) {
-                     finish(OperationDenied);
+                     finish(UserActionTimeout);
                      return;
                  }
                  accepted(choice);
@@ -382,7 +382,7 @@ void CtapAuthenticator::pollUnlock(bool show)
     }
     m_idlePolls = state["busy"].toBool() ? 0 : m_idlePolls + 1;
     if (m_idlePolls >= MAX_IDLE_POLLS) {
-        finish(OperationDenied);
+        finish(UserActionTimeout);
         return;
     }
     m_unlockTimer.start();

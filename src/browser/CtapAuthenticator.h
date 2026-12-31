@@ -78,10 +78,11 @@ public:
         MissingParameter = 0x14,
         CredentialExcluded = 0x19,
         UnsupportedAlgorithm = 0x26,
-        OperationDenied = 0x27,
         InvalidOption = 0x2C,
         KeepaliveCancel = 0x2D,
         NoCredentials = 0x2E,
+        // Also used if the user declines. Windows repeats the request forever after the status for that, 0x27.
+        UserActionTimeout = 0x2F,
         NotAllowed = 0x30,
         PinAuthInvalid = 0x33,
         PinNotSet = 0x35,
