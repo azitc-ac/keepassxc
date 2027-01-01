@@ -14,7 +14,6 @@ permissions:
   contents: read
 
 env:
-  QT_VERSION: 6.8.3
   VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-cache,readwrite
 
 jobs:
@@ -35,6 +34,24 @@ jobs:
         with:
           path: vcpkg-cache
           key: vcpkg-${{ hashFiles('vcpkg.json') }}
+
+      - name: Look up the Qt version of the official KeePassXC
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $release = gh api repos/keepassxreboot/keepassxc/releases/latest | ConvertFrom-Json
+          $asset = $release.assets | Where-Object name -eq "KeePassXC-$($release.tag_name)-x64.msi"
+          Invoke-WebRequest $asset.browser_download_url -OutFile official.msi
+          if ("sha256:$((Get-FileHash official.msi).Hash)" -ne $asset.digest) { throw 'Unexpected download' }
+          if ((Get-AuthenticodeSignature official.msi).Status -ne 'Valid') { throw 'The official package is not signed' }
+          # The package is the only reliable source: vcpkg.json can name an older version than the one that was shipped
+          $p = Start-Process msiexec "/a official.msi /quiet TARGETDIR=`"$env:RUNNER_TEMP\official`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Unpack: $($p.ExitCode)" }
+          $core = @(Get-ChildItem "$env:RUNNER_TEMP\official" -Recurse -Filter Qt6Core.dll)
+          if ($core.Count -ne 1) { throw "Qt6Core.dll found $($core.Count) times" }
+          $version = $core[0].VersionInfo.FileVersionRaw.ToString(3)
+          "KeePassXC $($release.tag_name) uses Qt $version"
+          "QT_VERSION=$version" >> $env:GITHUB_ENV
 
       - name: Install Qt
         run: |
@@ -94,22 +111,17 @@ jobs:
           if ($p.ExitCode -notin 0, 3010 -or (Test-Path $program)) { Get-Content uninstall.log; throw "Uninstall: $($p.ExitCode)" }
 
       - name: Replace an installed KeePassXC
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          $release = gh api repos/keepassxreboot/keepassxc/releases/latest | ConvertFrom-Json
-          $asset = $release.assets | Where-Object name -eq "KeePassXC-$($release.tag_name)-x64.msi"
-          Invoke-WebRequest $asset.browser_download_url -OutFile official.msi
-          if ("sha256:$((Get-FileHash official.msi).Hash)" -ne $asset.digest) { throw 'Unexpected download' }
-          if ((Get-AuthenticodeSignature official.msi).Status -ne 'Valid') { throw 'The official package is not signed' }
           $p = Start-Process msiexec '/i official.msi /quiet /norestart' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "KeePassXC $($release.tag_name): $($p.ExitCode)" }
+          if ($p.ExitCode -ne 0) { throw "Official KeePassXC: $($p.ExitCode)" }
           $setup = (Get-ChildItem build\*-Setup.exe).FullName
           $p = Start-Process $setup '/quiet /norestart /log replace.log' -Wait -PassThru
           if ($p.ExitCode -notin 0, 3010) { Get-Content replace.log; throw "Replace: $($p.ExitCode)" }
-          # The replaced version has newer libraries, which must not be missing afterwards
+          # Libraries of the replaced version can be as new as ours or newer, and must not stay or be missing afterwards
           Expand-Archive (Get-ChildItem build\*.zip).FullName package
           $root = (Get-ChildItem package -Directory).FullName
+          $qt = Get-ChildItem $root -Recurse -Filter Qt6*.dll | Where-Object { $_.VersionInfo.FileVersionRaw.ToString(3) -ne $env:QT_VERSION }
+          if ($qt -or -not (Test-Path "$root\Qt6Core.dll")) { throw "Not Qt $env:QT_VERSION`: $($qt.Name)" }
           $wrong = Get-ChildItem $root -Recurse -File | Where-Object Name -ne '.portable' | Where-Object {
             $installed = Join-Path 'C:\Program Files\KeePassXC' $_.FullName.Substring($root.Length + 1)
             -not (Test-Path $installed) -or (Get-FileHash $installed).Hash -ne (Get-FileHash $_).Hash
