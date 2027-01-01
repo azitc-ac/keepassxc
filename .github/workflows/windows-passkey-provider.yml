@@ -2,8 +2,13 @@ name: Windows passkey provider
 
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
   push:
     branches: [windows-passkey-provider]
+    paths-ignore: ['.github/passkey-release/**']
 
 permissions:
   contents: read
@@ -22,6 +27,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Cache dependencies
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -71,7 +78,10 @@ jobs:
           cpack -G "ZIP;WIX" -C Release
           if ($LASTEXITCODE) { Get-Content _CPack_Packages\*\WIX\wix.log -Tail 60; exit 1 }
           $msi = Get-ChildItem *.msi
-          ..\share\windows\setup\build-setup.ps1 -Msi $msi -Version "2.8.0.$env:GITHUB_RUN_NUMBER" -Out "$pwd\$($msi.BaseName)-Setup.exe"
+          # Hours since 2026 as the last part: run numbers of different workflows would not always go up
+          $version = ($msi.Name | Select-String '\d+\.\d+\.\d+').Matches[0].Value
+          $version += '.' + [int][Math]::Floor(([DateTime]::UtcNow - [DateTime]'2026-01-01').TotalHours)
+          ..\share\windows\setup\build-setup.ps1 -Msi $msi -Version $version -Out "$pwd\$($msi.BaseName)-Setup.exe"
 
       - name: Install and uninstall
         run: |
@@ -84,12 +94,16 @@ jobs:
           if ($p.ExitCode -notin 0, 3010 -or (Test-Path $program)) { Get-Content uninstall.log; throw "Uninstall: $($p.ExitCode)" }
 
       - name: Replace an installed KeePassXC
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          Invoke-WebRequest https://github.com/keepassxreboot/keepassxc/releases/download/2.8.0/KeePassXC-2.8.0-x64.msi -OutFile official.msi
-          $expected = '4f105af5ba780428718c8be5614cf95deceed5cb3b474a9bd624c5df81cec6e5'
-          if ((Get-FileHash official.msi).Hash -ne $expected) { throw 'Unexpected download' }
+          $release = gh api repos/keepassxreboot/keepassxc/releases/latest | ConvertFrom-Json
+          $asset = $release.assets | Where-Object name -eq "KeePassXC-$($release.tag_name)-x64.msi"
+          Invoke-WebRequest $asset.browser_download_url -OutFile official.msi
+          if ("sha256:$((Get-FileHash official.msi).Hash)" -ne $asset.digest) { throw 'Unexpected download' }
+          if ((Get-AuthenticodeSignature official.msi).Status -ne 'Valid') { throw 'The official package is not signed' }
           $p = Start-Process msiexec '/i official.msi /quiet /norestart' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "KeePassXC 2.8.0: $($p.ExitCode)" }
+          if ($p.ExitCode -ne 0) { throw "KeePassXC $($release.tag_name): $($p.ExitCode)" }
           $setup = (Get-ChildItem build\*-Setup.exe).FullName
           $p = Start-Process $setup '/quiet /norestart /log replace.log' -Wait -PassThru
           if ($p.ExitCode -notin 0, 3010) { Get-Content replace.log; throw "Replace: $($p.ExitCode)" }
