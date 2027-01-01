@@ -36,6 +36,12 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#ifdef Q_OS_WIN
+#undef NOMINMAX
+#define NOMINMAX
+#include <windows.h>
+#endif
+
 // The widgets need the theme of the real application
 int main(int argc, char* argv[])
 {
@@ -145,6 +151,18 @@ void TestPasskeyConfirmation::testConfirm()
     f.ask();
     QTest::keyClick(openPrompt(), Qt::Key_Escape);
     QCOMPARE(f.answers, (QList<int>{0, -1}));
+}
+
+void TestPasskeyConfirmation::testStaysOnTop()
+{
+#ifdef Q_OS_WIN
+    Fixture f;
+    f.ask();
+    const auto window = reinterpret_cast<HWND>(openPrompt()->winId());
+    QVERIFY(GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOPMOST);
+#else
+    QSKIP("Windows only");
+#endif
 }
 
 void TestPasskeyConfirmation::testTypingDoesNotConfirm()

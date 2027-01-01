@@ -62,7 +62,10 @@ void raiseForegroundWindow(QWidget* widget)
     // The call above gives the window the keyboard focus, but can leave it below the browser window
     constexpr UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
     SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, flags);
-    SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
+    // The window of the KeePassPasskey app always stays on top and would hide a prompt that does not
+    if (!widget->windowFlags().testFlag(Qt::WindowStaysOnTopHint)) {
+        SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
+    }
     done.set_value();
     helper.join();
 }

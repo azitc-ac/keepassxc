@@ -49,6 +49,8 @@ MUTATIONS = [
      'request["userPresent"].toBool()', 'request["userPresent"].toBool(true)', "testPresenceIsNotAssumed"),
     ("src/browser/PasskeyConfirmation.cpp",
      "    m_tooEarly.setRemainingTime(CONFIRM_DELAY);\n    return true;", "    return false;", "testTypingDoesNotConfirm"),
+    ("src/browser/ForegroundDialog.cpp",
+     "if (!widget->windowFlags().testFlag(Qt::WindowStaysOnTopHint)) {", "if (true) {", "testStaysOnTop"),
     ("src/browser/PasskeyConfirmation.cpp",
      "    m_verified.clear();", "", "testVerification"),
     ("src/browser/PasskeyConfirmation.cpp",
