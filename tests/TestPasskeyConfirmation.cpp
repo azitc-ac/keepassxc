@@ -31,6 +31,7 @@
 #include <QCryptographicHash>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QTemporaryDir>
@@ -151,6 +152,33 @@ void TestPasskeyConfirmation::testConfirm()
     f.ask();
     QTest::keyClick(openPrompt(), Qt::Key_Escape);
     QCOMPARE(f.answers, (QList<int>{0, -1}));
+}
+
+void TestPasskeyConfirmation::testExistingPasskey()
+{
+    Fixture f;
+    PasskeyPrompt prompt;
+    prompt.action = PasskeyPrompt::Register;
+    prompt.rpId = "example.com";
+    prompt.accounts << PasskeyPrompt::Account{"", "alice", f.db->rootGroup()->uuidToHex(), "db"};
+    const auto shownText = [&] {
+        f.confirmation.ask(prompt, [](int) {});
+        QStringList texts;
+        for (const auto* label : openPrompt()->findChildren<QLabel*>()) {
+            texts << label->text();
+        }
+        return texts.join('\n');
+    };
+
+    QVERIFY(shownText().contains("Save a new passkey for example.com?"));
+    QCOMPARE(confirmButton()->text(), QString("Save passkey"));
+
+    prompt.existingEntry = "My <b>entry</b>";
+    const auto text = shownText();
+    QVERIFY(text.contains("It is in the entry My <b>entry</b>. No new passkey will be saved."));
+    QVERIFY(!text.contains("Save a new passkey"));
+    QCOMPARE(confirmButton()->text(), QString("Continue"));
+    f.confirmation.cancel();
 }
 
 void TestPasskeyConfirmation::testStaysOnTop()

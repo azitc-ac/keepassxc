@@ -63,6 +63,8 @@ struct PasskeyPrompt
     bool otherUsers = false;
     // Title of the entry whose passkey would be replaced
     QString replacedEntry;
+    // Title of the entry with a passkey that the website already knows, nothing is saved then
+    QString existingEntry;
 };
 
 #endif // KEEPASSXC_PASSKEYPROMPT_H

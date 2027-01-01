@@ -27,6 +27,7 @@ class TestPasskeyConfirmation : public QObject
 private slots:
     void initTestCase();
     void testConfirm();
+    void testExistingPasskey();
     void testStaysOnTop();
     void testTypingDoesNotConfirm();
     void testVerification();

@@ -46,6 +46,7 @@ private slots:
     void testPresenceIsNotAssumed();
     void testAppNeedsConsent();
     void testAppShowsReplacedEntry();
+    void testAppShowsExistingEntry();
     void testAppSavesToShownDatabase();
 };
 

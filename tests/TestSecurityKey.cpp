@@ -523,8 +523,11 @@ void TestSecurityKey::testExcludedPasskeyNeedsConsent()
 {
     Fixture f;
     const auto id = Fixture::credentialId(f.registerPasskey());
+    QVERIFY(f.ui.prompts.last().existingEntry.isEmpty());
     const QCborMap exclude{{5, QCborArray{descriptor(id)}}};
     QCOMPARE(f.registerPasskey(-7, "alice", exclude).status(), static_cast<quint8>(CtapAuthenticator::CredentialExcluded));
+    QCOMPARE(f.ui.prompts.last().existingEntry, QString("Example (Passkey)"));
+    QVERIFY(f.ui.prompts.last().replacedEntry.isEmpty());
     f.ui.choice = -1;
     QCOMPARE(f.registerPasskey(-7, "alice", exclude).status(), static_cast<quint8>(CtapAuthenticator::UserActionTimeout));
     QCOMPARE(f.db->rootGroup()->entriesRecursive().size(), 1);

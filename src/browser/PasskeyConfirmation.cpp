@@ -146,8 +146,15 @@ void PasskeyConfirmation::ask(const PasskeyPrompt& prompt, std::function<void(in
         addText(tr("Sign in to %1 with a passkey?").arg(prompt.rpId));
         break;
     case PasskeyPrompt::Register:
-        action = tr("Save passkey");
-        addText(tr("Save a new passkey for %1?").arg(prompt.rpId));
+        if (prompt.existingEntry.isEmpty()) {
+            action = tr("Save passkey");
+            addText(tr("Save a new passkey for %1?").arg(prompt.rpId));
+        } else {
+            action = tr("Continue");
+            addText(tr("You already have a passkey for %1.").arg(prompt.rpId));
+            addText(tr("It is in the entry %1. No new passkey will be saved.")
+                        .arg(prompt.existingEntry.simplified().left(MAX_NAME_LENGTH)));
+        }
         break;
     case PasskeyPrompt::SelectKey:
         action = tr("Use KeePassXC");

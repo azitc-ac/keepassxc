@@ -61,6 +61,8 @@ public:
     QSharedPointer<Database> targetDatabase(const QJsonObject& request) const;
     // The entry whose passkey a make_credential request would replace, or nothing if it adds a new entry
     Entry* replacedEntry(const QSharedPointer<Database>& db, const QJsonObject& request) const;
+    // The entry because of which a make_credential request fails, the website asked not to add a second passkey
+    Entry* excludedEntry(const QSharedPointer<Database>& db, const QJsonObject& request) const;
     static QString entryName(const Entry* entry);
 
     static QString databaseName(const QSharedPointer<Database>& db);

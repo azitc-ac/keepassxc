@@ -97,7 +97,9 @@ void PasskeyAppRequests::create(const QJsonObject& request, Respond respond)
                                               request["userName"].toString(),
                                               db->rootGroup()->uuidToHex(),
                                               PasskeyProviderHandler::databaseName(db)};
-    if (const auto* entry = m_handler.replacedEntry(db, request)) {
+    if (const auto* existing = m_handler.excludedEntry(db, request)) {
+        prompt.existingEntry = PasskeyProviderHandler::entryName(existing);
+    } else if (const auto* entry = m_handler.replacedEntry(db, request)) {
         prompt.replacedEntry = PasskeyProviderHandler::entryName(entry);
     }
     // The user can switch to another database while the prompt is open

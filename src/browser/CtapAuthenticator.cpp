@@ -225,10 +225,16 @@ void CtapAuthenticator::makeCredential(const QCborMap& params)
                                    PasskeyProviderHandler::databaseName(db)};
         prompt.verify = verify;
         const auto userId = encode(params[3].toMap()[QLatin1String("id")].toByteArray());
-        const auto excluded = params[5].toArray();
-        const auto* entry = m_handler.replacedEntry(db, {{"rpId", prompt.rpId}, {"userId", userId}});
         // An excluded passkey stays, the request fails after the prompt
-        if (entry && (excluded.isEmpty() || findAccounts(prompt.rpId, excluded).isEmpty())) {
+        const QJsonObject excluded{{"rpId", prompt.rpId}, {"excludeCredentials", credentialIds(params[5].toArray())}};
+        for (const auto& database : databases) {
+            const auto* existing = m_handler.excludedEntry(database, excluded);
+            if (existing && prompt.existingEntry.isEmpty()) {
+                prompt.existingEntry = PasskeyProviderHandler::entryName(existing);
+            }
+        }
+        const auto* entry = m_handler.replacedEntry(db, {{"rpId", prompt.rpId}, {"userId", userId}});
+        if (entry && prompt.existingEntry.isEmpty()) {
             prompt.replacedEntry = PasskeyProviderHandler::entryName(entry);
         }
         ask(prompt, [this, params, verify, id = prompt.accounts.first().databaseId](int) {

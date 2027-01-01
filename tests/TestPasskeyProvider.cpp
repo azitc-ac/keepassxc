@@ -477,6 +477,32 @@ void TestPasskeyProvider::testAppShowsReplacedEntry()
     QCOMPARE(ui.prompts[0].replacedEntry, QString("My entry"));
 }
 
+void TestPasskeyProvider::testAppShowsExistingEntry()
+{
+    Fixture f;
+    const auto id = f.create()["credentialId"].toString();
+    auto* entry = f.db->rootGroup()->entriesRecursive().first();
+    entry->setTitle("My entry");
+    FakeUi ui;
+    PasskeyAppRequests app(f.backend, ui);
+    QJsonObject response;
+    QJsonObject request{{"type", "make_credential"},
+                        {"rpId", RP_ID},
+                        {"userId", entry->attributes()->value(EntryAttributes::KPEX_PASSKEY_USER_HANDLE)},
+                        {"excludeCredentials", QJsonArray{id}}};
+    app.handle(request, [&](const QJsonObject& result) { response = result; });
+    QCOMPARE(response["errorCode"].toString(), QString("duplicate"));
+    QCOMPARE(ui.prompts.last().existingEntry, QString("My entry"));
+    QVERIFY(ui.prompts.last().replacedEntry.isEmpty());
+
+    // Picked on purpose, so it is replaced
+    request["targetEntry"] = QJsonObject{{"entryUuid", entry->uuidToHex()}, {"databaseId", f.db->rootGroup()->uuidToHex()}};
+    app.handle(request, [&](const QJsonObject& result) { response = result; });
+    QVERIFY(response.contains("credentialId"));
+    QVERIFY(ui.prompts.last().existingEntry.isEmpty());
+    QCOMPARE(ui.prompts.last().replacedEntry, QString("My entry"));
+}
+
 void TestPasskeyProvider::testAppSavesToShownDatabase()
 {
     Fixture f;

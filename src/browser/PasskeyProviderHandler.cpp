@@ -262,11 +262,8 @@ QJsonObject PasskeyProviderHandler::makeCredential(const QJsonObject& request)
         return errorResponse(type, "not_found", "The selected entry does not exist");
     }
 
-    const auto excluded = toStringList(request["excludeCredentials"]);
-    for (const auto* existing : passkeyEntries(db, rpId)) {
-        if ((targetEntry.isEmpty() || existing != entry) && excluded.contains(passkeyUtils()->getCredentialIdFromEntry(existing))) {
-            return errorResponse(type, "duplicate", "Credential already exists for this relying party");
-        }
+    if (excludedEntry(db, request)) {
+        return errorResponse(type, "duplicate", "Credential already exists for this relying party");
     }
 
     // An empty list means ES256 and RS256, see https://w3c.github.io/webauthn/#sctn-createCredential
@@ -441,6 +438,19 @@ Entry* PasskeyProviderHandler::replacedEntry(const QSharedPointer<Database>& db,
         }
     }
     return newest;
+}
+
+Entry* PasskeyProviderHandler::excludedEntry(const QSharedPointer<Database>& db, const QJsonObject& request) const
+{
+    const auto excluded = toStringList(request["excludeCredentials"]);
+    // The user may still replace the passkey of an entry that was picked on purpose
+    const auto* picked = request["targetEntry"].toObject().isEmpty() ? nullptr : replacedEntry(db, request);
+    for (auto* entry : passkeyEntries(db, request["rpId"].toString())) {
+        if (entry != picked && excluded.contains(passkeyUtils()->getCredentialIdFromEntry(entry))) {
+            return entry;
+        }
+    }
+    return nullptr;
 }
 
 QString PasskeyProviderHandler::entryName(const Entry* entry)
