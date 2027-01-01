@@ -196,7 +196,8 @@ void BrowserService::setEnabled(bool enabled)
 #ifdef Q_OS_WIN
         m_passkeyProviderServer->start();
         m_passkeyProviderServer->scheduleSync();
-        m_virtualSecurityKey->setEnabled(browserSettings()->virtualSecurityKey());
+        m_virtualSecurityKey->setEnabled(browserSettings()->virtualSecurityKey(),
+                                         browserSettings()->virtualSecurityKeySharedComputer());
 #endif
     } else {
         m_browserHost->stop();

@@ -165,6 +165,16 @@ void BrowserSettings::setVirtualSecurityKey(bool enabled)
     config()->set(Config::Browser_VirtualSecurityKey, enabled);
 }
 
+bool BrowserSettings::virtualSecurityKeySharedComputer()
+{
+    return config()->get(Config::Browser_VirtualSecurityKeySharedComputer).toBool();
+}
+
+void BrowserSettings::setVirtualSecurityKeySharedComputer(bool enabled)
+{
+    config()->set(Config::Browser_VirtualSecurityKeySharedComputer, enabled);
+}
+
 bool BrowserSettings::useCustomProxy()
 {
     return config()->get(Config::Browser_UseCustomProxy).toBool();

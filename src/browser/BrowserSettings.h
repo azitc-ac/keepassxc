@@ -55,6 +55,8 @@ public:
     void setAllowLocalhostWithPasskeys(bool enabled);
     bool virtualSecurityKey();
     void setVirtualSecurityKey(bool enabled);
+    bool virtualSecurityKeySharedComputer();
+    void setVirtualSecurityKeySharedComputer(bool enabled);
 
     bool useCustomProxy();
     void setUseCustomProxy(bool enabled);

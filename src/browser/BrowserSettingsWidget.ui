@@ -331,6 +331,23 @@
         </widget>
        </item>
        <item>
+        <layout class="QHBoxLayout" name="virtualSecurityKeySharedLayout">
+         <property name="leftMargin">
+          <number>20</number>
+         </property>
+         <item>
+          <widget class="QCheckBox" name="virtualSecurityKeySharedComputer">
+           <property name="toolTip">
+            <string>USB devices belong to the whole computer. Other users who are signed in at the same time can send requests to your security key. They cannot sign in without your confirmation, so only confirm requests that you started yourself.</string>
+           </property>
+           <property name="text">
+            <string>Also while other users are signed in (they can send requests to your key)</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
         <widget class="QLabel" name="virtualSecurityKeyMissing">
          <property name="text">
           <string>The virtual security key needs the USBip driver, which is not installed: &lt;a href=&quot;https://github.com/vadimgrn/usbip-win2/releases&quot;&gt;Download&lt;/a&gt;</string>

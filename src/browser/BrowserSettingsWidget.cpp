@@ -118,10 +118,18 @@ void BrowserSettingsWidget::loadSettings()
     m_ui->supportKphFields->setChecked(settings->supportKphFields());
     m_ui->allowLocalhostWithPasskeys->setChecked(settings->allowLocalhostWithPasskeys());
     m_ui->virtualSecurityKey->setChecked(settings->virtualSecurityKey());
+    m_ui->virtualSecurityKeySharedComputer->setChecked(settings->virtualSecurityKeySharedComputer());
+    m_ui->virtualSecurityKeySharedComputer->setEnabled(settings->virtualSecurityKey());
+    connect(m_ui->virtualSecurityKey,
+            &QCheckBox::toggled,
+            m_ui->virtualSecurityKeySharedComputer,
+            &QWidget::setEnabled,
+            Qt::UniqueConnection);
 #ifdef Q_OS_WIN
     m_ui->virtualSecurityKeyMissing->setVisible(!VirtualSecurityKey::isDriverInstalled());
 #else
     m_ui->virtualSecurityKey->hide();
+    m_ui->virtualSecurityKeySharedComputer->hide();
     m_ui->virtualSecurityKeyMissing->hide();
 #endif
     m_ui->noMigrationPrompt->setChecked(settings->noMigrationPrompt());
@@ -251,6 +259,7 @@ void BrowserSettingsWidget::saveSettings()
     settings->setSupportKphFields(m_ui->supportKphFields->isChecked());
     settings->setAllowLocalhostWithPasskeys(m_ui->allowLocalhostWithPasskeys->isChecked());
     settings->setVirtualSecurityKey(m_ui->virtualSecurityKey->isChecked());
+    settings->setVirtualSecurityKeySharedComputer(m_ui->virtualSecurityKeySharedComputer->isChecked());
     settings->setNoMigrationPrompt(m_ui->noMigrationPrompt->isChecked());
 
 #ifdef QT_DEBUG

@@ -42,7 +42,8 @@ public:
     explicit VirtualSecurityKey(PasskeyProviderHandler::Backend& backend, QObject* parent = nullptr);
     ~VirtualSecurityKey() override;
 
-    void setEnabled(bool enabled);
+    // Other users of a shared computer can send requests to the key, so it is not plugged in there by default
+    void setEnabled(bool enabled, bool sharedComputer = false);
     // The user has just proven to know the credentials of this database
     void databaseUnlocked(const QSharedPointer<Database>& db);
 
@@ -50,6 +51,7 @@ public:
 
 private:
     void update();
+    bool isAllowed() const;
     void plugIn();
     void unplug();
     void ask(const CtapAuthenticator::Prompt& prompt, std::function<void(int)> done) override;
@@ -67,6 +69,7 @@ private:
     QPointer<QDialog> m_dialog;
     QHash<QString, QDeadlineTimer> m_verified;
     bool m_enabled = false;
+    bool m_sharedComputer = false;
 
     Q_DISABLE_COPY(VirtualSecurityKey);
 };

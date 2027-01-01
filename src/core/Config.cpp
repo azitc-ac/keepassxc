@@ -189,6 +189,7 @@ static const QHash<Config::ConfigKey, ConfigDirective> configStrings = {
     {Config::Browser_CustomBrowserLocation, {QS("Browser/CustomBrowserLocation"), Local, {}}},
     {Config::Browser_AllowLocalhostWithPasskeys, {QS("Browser/Browser_AllowLocalhostWithPasskeys"), Roaming, false}},
     {Config::Browser_VirtualSecurityKey, {QS("Browser/VirtualSecurityKey"), Local, false}},
+    {Config::Browser_VirtualSecurityKeySharedComputer, {QS("Browser/VirtualSecurityKeySharedComputer"), Local, false}},
 #ifdef QT_DEBUG
     {Config::Browser_CustomExtensionId, {QS("Browser/CustomExtensionId"), Local, {}}},
 #endif

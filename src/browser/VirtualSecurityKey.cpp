@@ -78,26 +78,31 @@ namespace
         return !VerifyVersionInfoW(&version, VER_SUITENAME, condition);
     }
 
-    // Only while this session is in use. A server lets two administrators work at the same time, and after a
-    // disconnect somebody else can sign in while this program keeps running.
-    bool isOnlyActiveSession()
+    struct Sessions
     {
+        bool ownActive = false;
+        bool othersActive = false;
+    };
+
+    // A server lets two administrators work at the same time, and after a disconnect somebody else can sign in while
+    // this program keeps running
+    Sessions activeSessions()
+    {
+        Sessions result;
         DWORD ownSession = 0;
         PWTS_SESSION_INFOW sessions = nullptr;
         DWORD count = 0;
         if (!ProcessIdToSessionId(GetCurrentProcessId(), &ownSession)
             || !WTSEnumerateSessionsW(WTS_CURRENT_SERVER_HANDLE, 0, 1, &sessions, &count)) {
-            return false;
+            return result;
         }
-        bool ownActive = false;
-        bool othersActive = false;
         for (DWORD i = 0; i < count; ++i) {
             if (sessions[i].State == WTSActive) {
-                (sessions[i].SessionId == ownSession ? ownActive : othersActive) = true;
+                (sessions[i].SessionId == ownSession ? result.ownActive : result.othersActive) = true;
             }
         }
         WTSFreeMemory(sessions);
-        return ownActive && !othersActive;
+        return result;
     }
 
     bool isRemoteSession()
@@ -125,13 +130,13 @@ bool VirtualSecurityKey::isDriverInstalled()
     return !usbIpExecutable().isEmpty();
 }
 
-void VirtualSecurityKey::setEnabled(bool enabled)
+void VirtualSecurityKey::setEnabled(bool enabled, bool sharedComputer)
 {
-    if (enabled && !m_enabled && isMultiUserHost()) {
-        qWarning("Virtual security key: not available on computers with several simultaneous users");
-        enabled = false;
+    if (enabled && !m_enabled && !sharedComputer && isMultiUserHost()) {
+        qWarning("Virtual security key: not plugged in, other users of this computer could send requests to it");
     }
     m_enabled = enabled;
+    m_sharedComputer = sharedComputer;
     if (enabled) {
         // A session changes between local and remote while the program is running
         m_updateTimer.start();
@@ -141,9 +146,19 @@ void VirtualSecurityKey::setEnabled(bool enabled)
     update();
 }
 
+bool VirtualSecurityKey::isAllowed() const
+{
+    if (!m_enabled || !isRemoteSession()) {
+        return false;
+    }
+    // Nobody can see the prompt in a disconnected session
+    const auto sessions = activeSessions();
+    return sessions.ownActive && (m_sharedComputer || (!sessions.othersActive && !isMultiUserHost()));
+}
+
 void VirtualSecurityKey::update()
 {
-    if (!m_enabled || !isRemoteSession() || !isOnlyActiveSession()) {
+    if (!isAllowed()) {
         unplug();
         m_retry = {};
     } else if (!(m_device && m_device->isPluggedIn()) && !m_process && m_retry.hasExpired()) {
@@ -270,6 +285,10 @@ void VirtualSecurityKey::ask(const CtapAuthenticator::Prompt& prompt, std::funct
         action = tr("Use KeePassXC");
         addText(tr("Use KeePassXC as the security key?"));
         break;
+    }
+
+    if (m_sharedComputer && activeSessions().othersActive) {
+        addText(tr("Other users are signed in to this computer. Only continue if you started this yourself."));
     }
 
     const auto describe = [](const CtapAuthenticator::Account& account) {
