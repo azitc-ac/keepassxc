@@ -56,8 +56,10 @@ jobs:
       - name: Install Qt
         run: |
           New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
-          pip install aqtinstall==3.3.0
-          python -m aqt install-qt windows desktop $env:QT_VERSION win64_msvc2022_64 -O C:\Qt -m qtimageformats
+          # Newer than 3.3.0, which cannot find Qt 6.11
+          pip install git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m aqt install-qt windows desktop $env:QT_VERSION win64_msvc2022_64 -O C:\Qt -m qtimageformats -E 7z
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Configure
