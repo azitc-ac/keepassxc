@@ -5,6 +5,10 @@ Auf Basis von KeePassXC {UPSTREAM}. Passkeys aus KeePassXC direkt über Windows 
 ### Neu in Vorabversion {NUMBER}
 {NEWS}
 
+### Neu in Vorabversion 5
+- **Klare Auskunft statt falscher Frage:** Kennt die Website deinen Passkey schon, sagt KeePassXC das und nennt den Eintrag ("No new passkey will be saved"). Vorher fragte es nach einem neuen Passkey oder kündigte an, den alten zu ersetzen, obwohl danach nichts gespeichert wurde.
+- **Anleitung** mit den Schritten für einen Cloud-PC (Windows 365).
+
 ### Neu in Vorabversion 4
 - **Ein neuer Passkey für dasselbe Konto ersetzt den alten.** Vorher blieb der alte als zweiter Eintrag stehen, und die Anmeldung am PC konnte scheitern. Der alte Passkey bleibt im Verlauf des Eintrags. Wer schon zwei Einträge für dasselbe Konto hat, löscht den, den die Website nicht mehr kennt.
 
@@ -37,6 +41,8 @@ Zuerst `ANLEITUNG.txt` lesen.
 
 ### Geprüft
 Vorabversion {NUMBER}: {TESTED}
+
+Vorabversion 5: Website kennt den Passkey schon, Passkey ersetzen und anmelden: am PC mit Edge und in einer Remotesitzung (mstsc) mit Firefox, auf einer lokalen Testseite. Setup über Vorabversion 4.
 
 Vorabversion 4: Ein zweiter Passkey für dasselbe Konto ersetzt den ersten, danach anmelden: am PC mit Edge, in einer Remotesitzung (mstsc) mit Firefox, und am PC mit dem in der Remotesitzung angelegten. Setup über KeePassXC 2.8.0 und Vorabversion 3, Reparieren mit `/repair`.
 

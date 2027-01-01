@@ -11,6 +11,12 @@ WICHTIG
 NEU IN VORABVERSION {NUMBER}
 {NEWS}
 
+NEU IN VORABVERSION 5
+- Klare Auskunft statt falscher Frage: Kennt die Website deinen Passkey schon, sagt KeePassXC das und nennt den
+  Eintrag ("No new passkey will be saved"). Vorher fragte es nach einem neuen Passkey oder kündigte an, den alten zu
+  ersetzen, obwohl danach nichts gespeichert wurde.
+- Anleitung mit den Schritten für einen Cloud-PC (Windows 365).
+
 NEU IN VORABVERSION 4
 - Ein neuer Passkey für dasselbe Konto ersetzt jetzt den alten. Vorher blieb der alte als zweiter Eintrag stehen, und
   die Anmeldung am PC konnte scheitern. Die Rückfrage nennt den Eintrag, und der alte Passkey bleibt in dessen
@@ -38,6 +44,8 @@ WELCHE DATEI?
   das Original ersetzen. Den Rechner vorher von dieser Verteilung ausnehmen lassen. Ist es schon passiert:
   Das Setup mit "/repair" starten. Ein normaler erneuter Lauf ändert dann nichts.
 Normales KeePassXC vor dem Start ganz beenden (auch neben der Uhr), ebenso KeePass 2.
+Auch vor einem Update mit dem Setup: Ein laufendes KeePassXC arbeitet sonst bis zum nächsten Start mit der alten Version
+weiter.
 
 
 TEIL 1: PASSKEYS AUF DEINEM PC
@@ -57,7 +65,9 @@ https://aka.ms/vs/17/release/vc_redist.x64.exe
    dass du dich gerade irgendwo anmeldest: "Cancel" wählen.
 
 Nach dem Einschalten des PCs oder einer längeren Pause kann der erste Versuch mit "Something went wrong" enden, weil
-die App KeePassPasskey zu langsam startet. Dann "Try again" wählen.
+die App KeePassPasskey den Auftrag nicht bekommt. Dann "Try again" wählen.
+Dieselbe Meldung zeigt Windows, wenn die Website deinen Passkey schon kennt. Dann steht daneben "A passkey for ... already
+exists", und du wählst "Cancel".
 
 
 TEIL 2: PASSKEYS IN EINER REMOTEDESKTOP-SITZUNG
@@ -117,6 +127,8 @@ WAS BLEIBT
 
 GEPRÜFT
 Vorabversion {NUMBER}: {TESTED}
+Vorabversion 5: Website kennt den Passkey schon, Passkey ersetzen und anmelden: am PC mit Edge und in einer Remotesitzung (mstsc) mit
+Firefox, auf einer lokalen Testseite. Setup über Vorabversion 4.
 Vorabversion 4: Zweiter Passkey für dasselbe Konto ersetzt den ersten, danach anmelden: am PC mit Edge, in einer Remotesitzung
 (mstsc) mit Firefox, und am PC mit dem in der Remotesitzung angelegten. Setup über KeePassXC 2.8.0 und Vorabversion 3,
 Reparieren mit /repair. Cloud-PC (Windows 365) mit Edge und Firefox: anlegen, anmelden mit und ohne Benutzernamen.

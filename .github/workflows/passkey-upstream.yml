@@ -151,6 +151,13 @@ jobs:
             --title "KeePassXC Passkey-Prototyp $NUMBER auf Basis von $TAG (inoffiziell, nur zum Testen)" \
             --notes-file out/notes.md out/*.zip out/*-Setup.exe out/ANLEITUNG.txt out/USBip-LICENSE.txt out/SHA256SUMS.txt
           git push origin --delete "upstream/$TAG" || true
+          previous=$(gh api --paginate "repos/$GH_REPO/releases" -q '.[].tag_name' | grep -E -- "-passkey-prototype\.$((NUMBER - 1))$" || true)
+          if [ -n "$previous" ]; then
+            releases="https://github.com/$GH_REPO/releases"
+            printf '> **Überholt:** Bitte die [neueste Vorabversion](%s) benutzen.\n>\n> *Superseded, please use the [latest version](%s).*\n\n' "$releases" "$releases" > old.md
+            gh release view "$previous" --json body -q .body >> old.md
+            gh release edit "$previous" --prerelease --notes-file old.md
+          fi
           printf '%s\n\nAutomatisch gebaut, alle automatischen Tests bestanden. Noch nicht live mit Windows und Browser getestet.\n' \
             "https://github.com/$GH_REPO/releases/tag/$RELEASE" > text.md
           gh issue create --title "KeePassXC $TAG: Vorabversion $NUMBER ist fertig" --body-file text.md --assignee "$GITHUB_REPOSITORY_OWNER"
