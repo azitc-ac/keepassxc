@@ -65,6 +65,7 @@ private:
     QScopedPointer<SecurityKeyDevice> m_device;
     QTimer m_updateTimer;
     QDeadlineTimer m_retry;
+    QDeadlineTimer m_tooEarly;
     QPointer<QProcess> m_process;
     QPointer<QDialog> m_dialog;
     QHash<QString, QDeadlineTimer> m_verified;

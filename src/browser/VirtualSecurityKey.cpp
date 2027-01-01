@@ -345,10 +345,9 @@ void VirtualSecurityKey::ask(const CtapAuthenticator::Prompt& prompt, std::funct
              error,
              needsPasswordNow,
              showPassword,
-             tooEarly = QDeadlineTimer(CONFIRM_DELAY),
              attempts = 0]() mutable {
                 // A disabled button would pass the keyboard focus on to the one for canceling
-                if (!tooEarly.hasExpired()) {
+                if (!m_tooEarly.hasExpired()) {
                     return;
                 }
                 if (needsPasswordNow() && password->isHidden()) {
@@ -373,8 +372,10 @@ void VirtualSecurityKey::ask(const CtapAuthenticator::Prompt& prompt, std::funct
     });
 
     showPassword();
+    m_tooEarly = QDeadlineTimer(QDeadlineTimer::Forever);
     dialog->show();
     raiseForegroundDialog(dialog);
+    m_tooEarly.setRemainingTime(CONFIRM_DELAY);
 }
 
 void VirtualSecurityKey::cancel()
