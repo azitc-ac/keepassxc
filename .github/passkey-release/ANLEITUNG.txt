@@ -131,6 +131,9 @@ WAS BLEIBT
 
 GEPRÜFT
 Vorabversion {NUMBER}: {TESTED}
+Vorabversion 6: Passkey ersetzen, Website kennt den Passkey schon und anmelden: am PC mit Edge und in einer Remotesitzung (mstsc)
+mit Firefox, auf einer lokalen Testseite. Setup über Vorabversion 5.
+
 Vorabversion 5: Website kennt den Passkey schon, Passkey ersetzen und anmelden: am PC mit Edge und in einer Remotesitzung (mstsc) mit
 Firefox, auf einer lokalen Testseite. Setup über Vorabversion 4.
 Vorabversion 4: Zweiter Passkey für dasselbe Konto ersetzt den ersten, danach anmelden: am PC mit Edge, in einer Remotesitzung
