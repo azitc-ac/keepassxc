@@ -25,6 +25,7 @@ InstallUsbDriver=1 - also installs the USB driver for remote desktop sessions.
   <String Id="InstallAcceptCheckbox">I &amp;agree to the license terms and conditions</String>
   <String Id="InstallUsbDriver">Support passkeys in &amp;remote desktop sessions</String>
   <String Id="InstallUsbDriverText">Only needed if KeePassXC runs on a computer that you use through remote desktop. Installs the USB driver USBip, which lets every user of this computer plug in virtual USB devices, so do not use it on shared computers. USB devices are disconnected for a moment, so do not copy files to USB drives meanwhile. A restart is needed afterwards.</String>
+  <String Id="InstallReplacesText">A KeePassXC that is already installed will be replaced.</String>
   <String Id="InstallOptionsButton">&amp;Options</String>
   <String Id="InstallInstallButton">&amp;Install</String>
   <String Id="InstallCloseButton">&amp;Close</String>

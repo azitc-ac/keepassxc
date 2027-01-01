@@ -22,6 +22,7 @@
         <Checkbox Name="InstallUsbDriver" X="11" Y="90" Width="-11" Height="17" TabStop="yes" FontId="3">#(loc.InstallUsbDriver)</Checkbox>
         <Text X="28" Y="110" Width="-11" Height="85" FontId="3" DisablePrefix="yes">#(loc.InstallUsbDriverText)</Text>
         <Hypertext Name="EulaHyperlink" X="11" Y="205" Width="-11" Height="17" TabStop="yes" FontId="3" HideWhenDisabled="yes">#(loc.InstallLicenseLinkText)</Hypertext>
+        <Text X="11" Y="224" Width="-11" Height="17" FontId="3" DisablePrefix="yes">#(loc.InstallReplacesText)</Text>
         <Checkbox Name="EulaAcceptCheckbox" X="-11" Y="-41" Width="260" Height="17" TabStop="yes" FontId="3" HideWhenDisabled="yes">#(loc.InstallAcceptCheckbox)</Checkbox>
         <Button Name="OptionsButton" X="-171" Y="-11" Width="75" Height="23" TabStop="yes" FontId="0" HideWhenDisabled="yes">#(loc.InstallOptionsButton)</Button>
         <Button Name="InstallButton" X="-91" Y="-11" Width="75" Height="23" TabStop="yes" FontId="0">#(loc.InstallInstallButton)</Button>

@@ -20,6 +20,7 @@
 #include "BrowserPasskeys.h"
 #include "core/Database.h"
 #include "core/Group.h"
+#include "crypto/Random.h"
 
 #include <QCborArray>
 #include <QCryptographicHash>
@@ -42,6 +43,8 @@ namespace
     // The unlock dialog reports its end shortly before the database is open
     constexpr int MAX_IDLE_POLLS = 5;
     constexpr int CLIENT_DATA_HASH_BYTES = 32;
+    constexpr int DECOY_ID_BYTES = 32;
+    constexpr int DECOY_SIGNATURE_BYTES = 70;
     constexpr int MAX_USER_ID_BYTES = 64;
     constexpr int MAX_MESSAGE_BYTES = 7609;
 
@@ -67,6 +70,19 @@ namespace
             }
         }
         return ids;
+    }
+
+    // Looks like the answer for an existing passkey, but belongs to none
+    QCborMap decoyAssertion(const QString& rpId)
+    {
+        auto authData = QCryptographicHash::hash(rpId.toUtf8(), QCryptographicHash::Sha256);
+        authData.append(static_cast<char>(1 << AuthenticatorFlags::BE | 1 << AuthenticatorFlags::BS));
+        authData.append(4, '\0');
+        return {{1,
+                 QCborMap{{QStringLiteral("id"), randomGen()->randomArray(DECOY_ID_BYTES)},
+                          {QStringLiteral("type"), BrowserPasskeys::PUBLIC_KEY}}},
+                {2, authData},
+                {3, randomGen()->randomArray(DECOY_SIGNATURE_BYTES)}};
     }
 
     CtapAuthenticator::Status statusFor(const QJsonObject& response)
@@ -283,9 +299,10 @@ void CtapAuthenticator::getAssertion(const QCborMap& params)
     const auto options = params[5].toMap();
     const auto userPresent = options[QLatin1String("up")].toBool(true);
     const auto verify = options[QLatin1String("uv")].toBool();
-    // Without a list of passkeys, a silent answer would tell everybody which websites the user has accounts for
+    // Windows asks this way before a sign-in without a user name and gives up after an error. The real answer would
+    // tell everybody which websites the user has accounts for, so it is always the same and never valid.
     if (!userPresent && params[3].toArray().isEmpty()) {
-        finish(InvalidOption);
+        finish(Success, decoyAssertion(rpId));
         return;
     }
 

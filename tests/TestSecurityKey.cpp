@@ -499,8 +499,17 @@ void TestSecurityKey::testAccountsAreNotRevealed()
     // The same answers with and without an account, unless the user agrees
     for (int i = 0; i < 2; ++i) {
         f.ui.choice = 0;
-        QCOMPARE(f.signIn({}, silent).status(), static_cast<quint8>(CtapAuthenticator::InvalidOption));
-        const auto prompts = f.ui.prompts.size();
+        auto prompts = f.ui.prompts.size();
+        const auto response = f.signIn({}, silent);
+        // Windows does not continue with the sign-in after an error
+        QCOMPARE(response.status(), static_cast<quint8>(CtapAuthenticator::Success));
+        QCOMPARE(response.map().keys(), QVector<QCborValue>({1, 2, 3}));
+        QCOMPARE(static_cast<int>(flags(response) & (FLAG_UP | FLAG_UV)), 0);
+        const auto id = response.map()[1].toMap()[QStringLiteral("id")].toByteArray();
+        QCOMPARE(id.size(), 32);
+        QCOMPARE(f.signIn(id).status(), static_cast<quint8>(CtapAuthenticator::NoCredentials));
+        QVERIFY(f.signIn({}, silent).map().value(1) != response.map().value(1));
+        QCOMPARE(f.ui.prompts.size(), prompts);
         f.ui.choice = -1;
         QCOMPARE(f.signIn().status(), static_cast<quint8>(CtapAuthenticator::UserActionTimeout));
         QCOMPARE(f.ui.prompts.size(), prompts + 1);
@@ -534,6 +543,14 @@ void TestSecurityKey::testUnlocksDatabase()
     f.backend.dialogOpen = false;
     QCOMPARE(f.computer.receive().status(), static_cast<quint8>(0));
     QCOMPARE(f.backend.dialogs, 1);
+}
+
+void TestSecurityKey::testSilentCheckDoesNotUnlock()
+{
+    Fixture f;
+    f.backend.databases.clear();
+    QCOMPARE(f.signIn({}, {{QStringLiteral("up"), false}}).status(), static_cast<quint8>(CtapAuthenticator::Success));
+    QCOMPARE(f.backend.dialogs, 0);
 }
 
 void TestSecurityKey::testUnlockCanceled()
