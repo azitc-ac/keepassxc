@@ -74,6 +74,7 @@ public:
     {
         Success = 0x00,
         InvalidCommand = 0x01,
+        ChannelBusy = 0x06,
         InvalidCbor = 0x12,
         MissingParameter = 0x14,
         CredentialExcluded = 0x19,

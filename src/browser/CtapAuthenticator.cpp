@@ -102,6 +102,11 @@ CtapAuthenticator::CtapAuthenticator(PasskeyProviderHandler::Backend& backend, U
 
 void CtapAuthenticator::request(quint64 id, const QByteArray& message)
 {
+    if (m_saving) {
+        // Saving can show a message, the passkey must not become the answer to another request
+        emit finished(id, QByteArray(1, static_cast<char>(ChannelBusy)));
+        return;
+    }
     m_active = true;
     m_requestId = id;
     ++m_serial;
@@ -372,8 +377,9 @@ void CtapAuthenticator::whenUnlocked(std::function<void()> next)
 
 void CtapAuthenticator::pollUnlock(bool show)
 {
+    const auto serial = m_serial;
     const auto state = m_handler.handle({{"type", "unlock_database"}, {"bringToFront", show}});
-    if (!m_active) {
+    if (!m_active || m_serial != serial) {
         return;
     }
     if (state["unlocked"].toBool()) {

@@ -54,6 +54,7 @@ namespace
         QList<QSharedPointer<Database>> databases;
         bool dialogOpen = false;
         int dialogs = 0;
+        std::function<void()> whileSaving;
 
         QList<QSharedPointer<Database>> openDatabases() override
         {
@@ -69,6 +70,9 @@ namespace
         }
         bool saveDatabase(const QSharedPointer<Database>&) override
         {
+            if (whileSaving) {
+                whileSaving();
+            }
             return true;
         }
     };
@@ -525,6 +529,21 @@ void TestSecurityKey::testCancel()
     late(0);
     f.ui.pending(-1);
     QCOMPARE(f.computer.receive().status(), static_cast<quint8>(CtapAuthenticator::UserActionTimeout));
+}
+
+void TestSecurityKey::testRequestWhileSaving()
+{
+    Fixture f;
+    QHash<quint64, quint8> statuses;
+    connect(&f.authenticator, &CtapAuthenticator::finished, this, [&](quint64 id, const QByteArray& response) {
+        QVERIFY(!statuses.contains(id));
+        statuses.insert(id, static_cast<quint8>(response[0]));
+    });
+    constexpr quint64 other = 1000;
+    f.backend.whileSaving = [&] { f.authenticator.request(other, QByteArray(1, 0x04)); };
+    QCOMPARE(f.registerPasskey().status(), static_cast<quint8>(CtapAuthenticator::Success));
+    QCOMPARE(statuses.size(), 2);
+    QCOMPARE(statuses.value(other), static_cast<quint8>(CtapAuthenticator::ChannelBusy));
 }
 
 void TestSecurityKey::testUnplugClosesPrompt()

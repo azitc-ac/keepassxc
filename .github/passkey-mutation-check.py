@@ -18,6 +18,8 @@ MUTATIONS = [
      "if (choice < 0 ||", "choice = qMax(choice, 0);\n                 if (", "testDeclined"),
     ("src/browser/CtapAuthenticator.cpp",
      "if (!m_active || serial != m_serial) {", "if (!m_active) {", "testCancel"),
+    ("src/browser/CtapAuthenticator.cpp",
+     "if (m_saving) {", "if (false) {", "testRequestWhileSaving"),
     ("src/browser/UsbIpSecurityKey.cpp",
      "request.mid(OPERATION_BYTES) != busId || m_socket)", "m_socket)", "testRejectsUnknownBusId"),
     ("src/browser/SecurityKeyDevice.cpp",

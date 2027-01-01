@@ -41,6 +41,7 @@ private slots:
     void testUnlocksDatabase();
     void testUnlockCanceled();
     void testCancel();
+    void testRequestWhileSaving();
     void testUnplugClosesPrompt();
     void testWrongSequence();
     void testBusy();

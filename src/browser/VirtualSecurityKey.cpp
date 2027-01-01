@@ -31,6 +31,7 @@
 #include <QLabel>
 #include <QProcess>
 #include <QPushButton>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <chrono>
@@ -50,6 +51,9 @@ namespace
     constexpr auto RETRY_DELAY = 30s;
     constexpr auto VERIFICATION_LIFETIME = 5min;
     constexpr int MAX_PASSWORD_ATTEMPTS = 3;
+    constexpr int MAX_NAME_LENGTH = 64;
+    // The prompt takes the keyboard focus, keys meant for another window must not confirm it
+    constexpr auto CONFIRM_DELAY = 700ms;
 
     QString usbIpExecutable()
     {
@@ -246,7 +250,8 @@ void VirtualSecurityKey::ask(const CtapAuthenticator::Prompt& prompt, std::funct
     }
 
     const auto describe = [](const CtapAuthenticator::Account& account) {
-        return tr("%1 (database: %2)").arg(account.userName, account.databaseName);
+        return tr("%1 (database: %2)")
+            .arg(account.userName.simplified().left(MAX_NAME_LENGTH), account.databaseName);
     };
     QComboBox* selection = nullptr;
     if (prompt.accounts.size() > 1) {
@@ -285,12 +290,19 @@ void VirtualSecurityKey::ask(const CtapAuthenticator::Prompt& prompt, std::funct
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, dialog);
     auto* confirm = buttons->addButton(action, QDialogButtonBox::AcceptRole);
     confirm->setDefault(true);
+    confirm->setEnabled(false);
+    QTimer::singleShot(CONFIRM_DELAY, confirm, [confirm] { confirm->setEnabled(true); });
     layout->addWidget(buttons);
     connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
     connect(buttons,
             &QDialogButtonBox::accepted,
             dialog,
-            [this, dialog, prompt, selected, password, error, needsPasswordNow, attempts = 0]() mutable {
+            [this, dialog, prompt, selected, password, error, needsPasswordNow, showPassword, attempts = 0]() mutable {
+                if (needsPasswordNow() && password->isHidden()) {
+                    // The last verification expired while the prompt was open
+                    showPassword();
+                    return;
+                }
                 if (needsPasswordNow() && !checkPassword(prompt.accounts[selected()].databaseId, password->text())) {
                     password->clear();
                     password->setFocus();
