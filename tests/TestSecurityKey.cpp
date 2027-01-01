@@ -28,6 +28,7 @@
 #include <QCborArray>
 #include <QCborMap>
 #include <QCryptographicHash>
+#include <QDeadlineTimer>
 #include <QTcpSocket>
 #include <QTest>
 #include <QtEndian>
@@ -192,7 +193,12 @@ namespace
         {
             Message message;
             int length = 0;
+            // A key that never answers still sends keepalive messages
+            const QDeadlineTimer limit(10000);
             do {
+                if (limit.hasExpired()) {
+                    return {};
+                }
                 submit(1, 1, 64, {}, {});
                 const auto report = answer(true).second;
                 if (report.size() != 64) {
