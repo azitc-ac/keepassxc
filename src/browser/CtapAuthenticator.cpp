@@ -283,10 +283,16 @@ void CtapAuthenticator::getAssertion(const QCborMap& params)
     const auto options = params[5].toMap();
     const auto userPresent = options[QLatin1String("up")].toBool(true);
     const auto verify = options[QLatin1String("uv")].toBool();
+    // Without a list of passkeys, a silent answer would tell everybody which websites the user has accounts for
+    if (!userPresent && params[3].toArray().isEmpty()) {
+        finish(InvalidOption);
+        return;
+    }
 
     whenUnlocked([this, params, rpId, userPresent, verify] {
-        const auto accounts = findAccounts(rpId, params[3].toArray());
-        if (accounts.isEmpty()) {
+        const auto allowed = params[3].toArray();
+        const auto accounts = findAccounts(rpId, allowed);
+        if (accounts.isEmpty() && !allowed.isEmpty()) {
             finish(NoCredentials);
             return;
         }
@@ -300,7 +306,13 @@ void CtapAuthenticator::getAssertion(const QCborMap& params)
         prompt.rpId = rpId;
         prompt.accounts = accounts;
         prompt.verify = verify;
-        ask(prompt, [this, params, accounts, verify](int choice) { sign(params, accounts[choice], true, verify); });
+        ask(prompt, [this, params, accounts, verify](int choice) {
+            if (accounts.isEmpty()) {
+                finish(NoCredentials);
+            } else {
+                sign(params, accounts[choice], true, verify);
+            }
+        });
     });
 }
 
@@ -339,17 +351,7 @@ QList<CtapAuthenticator::Account> CtapAuthenticator::findAccounts(const QString&
     if (ids.isEmpty() && !allowed.isEmpty()) {
         return {};
     }
-    const auto response = m_handler.handle(
-        {{"type", "get_credentials"}, {"rpId", rpId}, {"allowCredentials", ids}, {"includeDatabase", true}});
-    QList<Account> accounts;
-    for (const auto& item : response["credentials"].toArray()) {
-        const auto credential = item.toObject();
-        accounts << Account{credential["credentialId"].toString(),
-                            credential["userName"].toString(),
-                            credential["databaseId"].toString(),
-                            credential["databaseName"].toString()};
-    }
-    return accounts;
+    return m_handler.accounts(rpId, ids);
 }
 
 void CtapAuthenticator::ask(const Prompt& prompt, std::function<void(int)> accepted)

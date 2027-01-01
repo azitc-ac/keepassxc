@@ -25,7 +25,7 @@ class CtapHid;
 class UsbIpSecurityKey;
 
 /**
- * A virtual USB security key that can be plugged in as long as this object exists.
+ * A virtual USB security key that can be plugged in once and stays until this object is deleted.
  *
  * Runs in its own thread: Windows gives up if a key does not react for a second, and the user interface can be busy
  * for longer than that.

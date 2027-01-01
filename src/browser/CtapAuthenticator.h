@@ -18,6 +18,7 @@
 #ifndef KEEPASSXC_CTAPAUTHENTICATOR_H
 #define KEEPASSXC_CTAPAUTHENTICATOR_H
 
+#include "PasskeyPrompt.h"
 #include "PasskeyProviderHandler.h"
 
 #include <QCborMap>
@@ -37,38 +38,9 @@ class CtapAuthenticator : public QObject
     Q_OBJECT
 
 public:
-    struct Account
-    {
-        QString credentialId;
-        QString userName;
-        QString databaseId;
-        QString databaseName;
-    };
-
-    struct Prompt
-    {
-        enum Action
-        {
-            SignIn,
-            Register,
-            SelectKey
-        };
-        Action action = SelectKey;
-        QString rpId;
-        // The passkeys to choose from, or the single account to register
-        QList<Account> accounts;
-        // The website asked for user verification, not only for a click
-        bool verify = false;
-    };
-
-    class Ui
-    {
-    public:
-        virtual ~Ui() = default;
-        // Calls done with the index of the chosen account, or -1 if the user declined
-        virtual void ask(const Prompt& prompt, std::function<void(int)> done) = 0;
-        virtual void cancel() = 0;
-    };
+    using Account = PasskeyPrompt::Account;
+    using Prompt = PasskeyPrompt;
+    using Ui = PasskeyPrompt::Ui;
 
     enum Status : quint8
     {

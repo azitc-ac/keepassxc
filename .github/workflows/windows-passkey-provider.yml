@@ -21,10 +21,10 @@ jobs:
         shell: pwsh
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Cache dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: vcpkg-cache
           key: vcpkg-${{ hashFiles('vcpkg.json') }}
@@ -32,13 +32,13 @@ jobs:
       - name: Install Qt
         run: |
           New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
-          pip install aqtinstall
+          pip install aqtinstall==3.3.0
           python -m aqt install-qt windows desktop $env:QT_VERSION win64_msvc2022_64 -O C:\Qt -m qtimageformats
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Configure
         run: |
-          gem install asciidoctor --no-document
+          gem install asciidoctor -v 2.0.26 --no-document
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
             "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
@@ -64,14 +64,6 @@ jobs:
           $msi = Get-ChildItem *.msi
           ..\share\windows\setup\build-setup.ps1 -Msi $msi -Version "2.8.0.$env:GITHUB_RUN_NUMBER" -Out "$pwd\$($msi.BaseName)-Setup.exe"
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: KeePassXC-passkey-prototype
-          path: |
-            build/*.zip
-            build/*-Setup.exe
-          if-no-files-found: error
-
       - name: Install and uninstall
         run: |
           $setup = (Get-ChildItem build\*-Setup.exe).FullName
@@ -86,3 +78,11 @@ jobs:
         run: |
           $env:PATH = "C:\Qt\$env:QT_VERSION\msvc2022_64\bin;$env:GITHUB_WORKSPACE\build\vcpkg_installed\x64-windows\bin;$env:PATH"
           python .github/passkey-mutation-check.py
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: KeePassXC-passkey-prototype
+          path: |
+            build/*.zip
+            build/*-Setup.exe
+          if-no-files-found: error

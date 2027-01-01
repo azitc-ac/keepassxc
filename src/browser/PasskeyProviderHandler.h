@@ -18,6 +18,9 @@
 #ifndef KEEPASSXC_PASSKEYPROVIDERHANDLER_H
 #define KEEPASSXC_PASSKEYPROVIDERHANDLER_H
 
+#include "PasskeyPrompt.h"
+
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
 #include <QSharedPointer>
@@ -30,7 +33,8 @@ class Group;
  * Answers the requests of a system passkey provider app (KeePassPasskey on Windows).
  * Knows nothing about the transport or the GUI, so it can be tested on every platform.
  *
- * The app has already confirmed the request with the user before it asks for a new passkey or a signature.
+ * Does not ask the user. Requests for a new passkey or a signature must be confirmed before, see PasskeyAppRequests
+ * and CtapAuthenticator.
  */
 class PasskeyProviderHandler
 {
@@ -50,6 +54,11 @@ public:
     explicit PasskeyProviderHandler(Backend& backend);
 
     QJsonObject handle(const QJsonObject& request);
+
+    // The passkeys that match, all of the relying party if none are listed
+    QList<PasskeyPrompt::Account> accounts(const QString& rpId, const QJsonArray& allowed);
+    // Where a make_credential request would save the passkey, or nothing if that is not open
+    QSharedPointer<Database> targetDatabase(const QJsonObject& request) const;
 
     static QString databaseName(const QSharedPointer<Database>& db);
 

@@ -123,9 +123,11 @@ namespace
     }
 } // namespace
 
-PasskeyProviderServer::PasskeyProviderServer(PasskeyProviderHandler::Backend& backend, QObject* parent)
+PasskeyProviderServer::PasskeyProviderServer(PasskeyProviderHandler::Backend& backend,
+                                             PasskeyPrompt::Ui& ui,
+                                             QObject* parent)
     : QObject(parent)
-    , m_handler(backend)
+    , m_requests(backend, ui)
 {
     // Restricts the pipe to the current user and makes this user its owner, which the app checks
     m_server.setSocketOptions(QLocalServer::UserAccessOption);
@@ -181,6 +183,9 @@ void PasskeyProviderServer::clientConnected()
     while (auto* socket = m_server.nextPendingConnection()) {
         connect(socket, &QLocalSocket::disconnected, this, [this, socket] {
             m_buffers.remove(socket);
+            if (m_waiting.remove(socket)) {
+                m_requests.cancel();
+            }
             socket->deleteLater();
         });
         if (!isTrustedClient(socket)) {
@@ -191,7 +196,12 @@ void PasskeyProviderServer::clientConnected()
         m_buffers.insert(socket, {});
         connect(socket, &QLocalSocket::readyRead, this, [this, socket] { readMessages(socket); });
         // The app opens one connection per request
-        QTimer::singleShot(CLIENT_TIMEOUT_MS, socket, [socket] { socket->disconnectFromServer(); });
+        QTimer::singleShot(CLIENT_TIMEOUT_MS, socket, [this, socket] {
+            // The user can take longer to answer
+            if (!m_waiting.contains(socket)) {
+                socket->disconnectFromServer();
+            }
+        });
         readMessages(socket);
     }
 }
@@ -204,7 +214,7 @@ void PasskeyProviderServer::readMessages(QLocalSocket* socket)
     m_buffers[socket].append(socket->readAll());
 
     // Handling a request can run an event loop (save dialogs), so look the buffer up again every time
-    while (m_buffers.contains(socket) && m_buffers[socket].size() >= LENGTH_BYTES) {
+    while (m_buffers.contains(socket) && !m_waiting.contains(socket) && m_buffers[socket].size() >= LENGTH_BYTES) {
         auto& buffer = m_buffers[socket];
         const auto length = qFromLittleEndian<quint32>(buffer.constData());
         if (length == 0 || length > MAX_MESSAGE_BYTES) {
@@ -218,15 +228,18 @@ void PasskeyProviderServer::readMessages(QLocalSocket* socket)
         buffer.remove(0, LENGTH_BYTES + length);
 
         const auto request = QJsonDocument::fromJson(message).object();
-        const auto response = m_handler.handle(request);
-        if (!m_buffers.contains(socket)) {
-            return;
-        }
-        const auto json = QJsonDocument(response).toJson(QJsonDocument::Compact);
-        QByteArray header(LENGTH_BYTES, '\0');
-        qToLittleEndian<quint32>(static_cast<quint32>(json.size()), header.data());
-        socket->write(header + json);
-        socket->flush();
+        m_waiting.insert(socket);
+        m_requests.handle(request, [this, socket](const QJsonObject& response) {
+            m_waiting.remove(socket);
+            // The client could be gone by now
+            if (m_buffers.contains(socket)) {
+                const auto json = QJsonDocument(response).toJson(QJsonDocument::Compact);
+                QByteArray header(LENGTH_BYTES, '\0');
+                qToLittleEndian<quint32>(static_cast<quint32>(json.size()), header.data());
+                socket->write(header + json);
+                socket->flush();
+            }
+        });
     }
 }
 

@@ -53,6 +53,8 @@ public:
     void setNoMigrationPrompt(bool prompt);
     bool allowLocalhostWithPasskeys();
     void setAllowLocalhostWithPasskeys(bool enabled);
+    bool systemPasskeyProvider();
+    void setSystemPasskeyProvider(bool enabled);
     bool virtualSecurityKey();
     void setVirtualSecurityKey(bool enabled);
     bool virtualSecurityKeySharedComputer();

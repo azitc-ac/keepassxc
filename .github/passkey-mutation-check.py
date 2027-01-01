@@ -21,7 +21,36 @@ MUTATIONS = [
     ("src/browser/CtapAuthenticator.cpp",
      "if (m_saving) {", "if (false) {", "testRequestWhileSaving"),
     ("src/browser/UsbIpSecurityKey.cpp",
-     "request.mid(OPERATION_BYTES) != busId || m_socket)", "m_socket)", "testRejectsUnknownBusId"),
+     "request.mid(OPERATION_BYTES) != busId\n        ||", "", "testRejectsUnknownBusId"),
+    ("src/browser/UsbIpSecurityKey.cpp",
+     "only valid once\n    m_server.close();", "only valid once", "testBusIdIsValidOnce"),
+    ("src/browser/CtapAuthenticator.cpp",
+     "if (!userPresent && params[3].toArray().isEmpty()) {", "if (false) {", "testAccountsAreNotRevealed"),
+    ("src/browser/CtapAuthenticator.cpp",
+     "if (accounts.isEmpty() && !allowed.isEmpty()) {", "if (accounts.isEmpty()) {", "testAccountsAreNotRevealed"),
+    ("src/browser/PasskeyAppRequests.cpp",
+     "choice < 0 || choice >= count ? declined(type) : accepted(choice)", "accepted(qMax(choice, 0))",
+     "testAppNeedsConsent"),
+    ("src/browser/PasskeyAppRequests.cpp",
+     "if (type == \"get_assertion\") {", "if (false) {", "testAppNeedsConsent"),
+    ("src/browser/PasskeyAppRequests.cpp",
+     "prompt.replacedEntry = ", "const auto unused = ", "testAppShowsReplacedEntry"),
+    ("src/browser/PasskeyProviderHandler.cpp",
+     "delete entry.data();", "", "testFailedSaveIsUndone"),
+    ("src/browser/PasskeyProviderHandler.cpp",
+     "entry->copyDataFrom(previous.data());", "", "testFailedSaveIsUndone"),
+    ("src/browser/PasskeyProviderHandler.cpp",
+     "return text.replace('{', '(').replace('}', ')');", "return text;", "testPlaceholders"),
+    ("src/browser/PasskeyProviderHandler.cpp",
+     'request["userPresent"].toBool()', 'request["userPresent"].toBool(true)', "testPresenceIsNotAssumed"),
+    ("src/browser/PasskeyConfirmation.cpp",
+     "    m_tooEarly.setRemainingTime(CONFIRM_DELAY);\n    return true;", "    return false;", "testTypingDoesNotConfirm"),
+    ("src/browser/PasskeyConfirmation.cpp",
+     "    m_verified.clear();", "", "testVerification"),
+    ("src/browser/PasskeyConfirmation.cpp",
+     "Verification::Password : Verification::Unlock;", "Verification::Password : Verification::Done;", "testNoPassword"),
+    ("src/browser/PasskeyConfirmation.cpp",
+     "        m_dialog.clear();", "", "testNewPromptDeclinesOldOne"),
     ("src/browser/SecurityKeyDevice.cpp",
      "m_context.moveToThread(&m_thread);", "m_context.moveToThread(&m_thread);\n    connect(this, &SecurityKeyDevice::requestReceived, &m_context, [] { QThread::msleep(1500); });",
      "testRespondsWhileBusy"),
@@ -32,8 +61,8 @@ for path, old, new, test in MUTATIONS:
     assert original.count(old) == 1, (path, old)
     try:
         open(path, "w", encoding="utf-8", newline="").write(original.replace(old, new))
-        security_key = "PasskeyProvider" not in path and "BrowserPasskeys" not in path
-        suite = "TestSecurityKey" if security_key else "TestPasskeyProvider"
+        suite = next(s for s in ("TestPasskeyProvider", "TestSecurityKey", "TestPasskeyConfirmation")
+                     if f"void {s}::{test}()" in open(f"tests/{s}.cpp", encoding="utf-8").read())
         subprocess.run(["cmake", "--build", "build", "--config", "Release", "--target", suite.lower(),
                         "--parallel"], check=True, stdout=subprocess.DEVNULL)
         # ctest does not pass on the log of the test on Windows, so run it directly

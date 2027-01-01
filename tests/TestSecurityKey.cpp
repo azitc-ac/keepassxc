@@ -332,6 +332,17 @@ void TestSecurityKey::testOnlyOneComputer()
     QVERIFY(f.key.isPluggedIn());
 }
 
+void TestSecurityKey::testBusIdIsValidOnce()
+{
+    Fixture f;
+    QVERIFY(f.channel != 0);
+    f.computer.socket.abort();
+    QTRY_VERIFY(!f.key.isPluggedIn());
+    Computer other;
+    QVERIFY(!other.plugIn(f.key, f.key.busId()));
+    QVERIFY(!f.key.isPluggedIn());
+}
+
 void TestSecurityKey::testDescriptors()
 {
     Fixture f;
@@ -479,6 +490,24 @@ void TestSecurityKey::testUnknownPasskey()
     Fixture f;
     f.registerPasskey();
     QCOMPARE(f.signIn("unknown").status(), static_cast<quint8>(CtapAuthenticator::NoCredentials));
+}
+
+void TestSecurityKey::testAccountsAreNotRevealed()
+{
+    Fixture f;
+    const QCborMap silent{{QStringLiteral("up"), false}};
+    // The same answers with and without an account, unless the user agrees
+    for (int i = 0; i < 2; ++i) {
+        f.ui.choice = 0;
+        QCOMPARE(f.signIn({}, silent).status(), static_cast<quint8>(CtapAuthenticator::InvalidOption));
+        const auto prompts = f.ui.prompts.size();
+        f.ui.choice = -1;
+        QCOMPARE(f.signIn().status(), static_cast<quint8>(CtapAuthenticator::UserActionTimeout));
+        QCOMPARE(f.ui.prompts.size(), prompts + 1);
+        f.ui.choice = 0;
+        QCOMPARE(f.signIn().status(), static_cast<quint8>(i ? CtapAuthenticator::Success : CtapAuthenticator::NoCredentials));
+        f.registerPasskey();
+    }
 }
 
 void TestSecurityKey::testExcludedPasskeyNeedsConsent()

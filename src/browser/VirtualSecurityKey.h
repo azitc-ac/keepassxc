@@ -19,22 +19,21 @@
 #define KEEPASSXC_VIRTUALSECURITYKEY_H
 
 #include "CtapAuthenticator.h"
+#include "PasskeyConfirmation.h"
 #include "SecurityKeyDevice.h"
 
 #include <QDeadlineTimer>
-#include <QHash>
 #include <QPointer>
 #include <QScopedPointer>
 #include <QTimer>
 
-class QDialog;
 class QProcess;
 
 /**
  * Plugs in a virtual USB security key while this is a remote session. Windows does not offer passkey providers there,
  * but it accepts security keys. Needs the USB/IP driver from https://github.com/vadimgrn/usbip-win2. Windows only.
  */
-class VirtualSecurityKey : public QObject, private CtapAuthenticator::Ui
+class VirtualSecurityKey : public QObject, private PasskeyPrompt::Ui
 {
     Q_OBJECT
 
@@ -46,6 +45,7 @@ public:
     void setEnabled(bool enabled, bool sharedComputer = false);
     // The user has just proven to know the credentials of this database
     void databaseUnlocked(const QSharedPointer<Database>& db);
+    void databaseLocked();
 
     static bool isDriverInstalled();
 
@@ -54,21 +54,15 @@ private:
     bool isAllowed() const;
     void plugIn();
     void unplug();
-    void ask(const CtapAuthenticator::Prompt& prompt, std::function<void(int)> done) override;
+    void ask(const PasskeyPrompt& prompt, std::function<void(int)> done) override;
     void cancel() override;
-    bool needsPassword(const CtapAuthenticator::Prompt& prompt, const QString& databaseId);
-    bool checkPassword(const QString& databaseId, const QString& password);
-    QSharedPointer<Database> findDatabase(const QString& databaseId);
 
-    PasskeyProviderHandler::Backend& m_backend;
+    PasskeyConfirmation m_confirmation;
     CtapAuthenticator m_authenticator;
     QScopedPointer<SecurityKeyDevice> m_device;
     QTimer m_updateTimer;
     QDeadlineTimer m_retry;
-    QDeadlineTimer m_tooEarly;
     QPointer<QProcess> m_process;
-    QPointer<QDialog> m_dialog;
-    QHash<QString, QDeadlineTimer> m_verified;
     bool m_enabled = false;
     bool m_sharedComputer = false;
 

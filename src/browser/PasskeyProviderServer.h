@@ -18,11 +18,12 @@
 #ifndef KEEPASSXC_PASSKEYPROVIDERSERVER_H
 #define KEEPASSXC_PASSKEYPROVIDERSERVER_H
 
-#include "PasskeyProviderHandler.h"
+#include "PasskeyAppRequests.h"
 
 #include <QByteArray>
 #include <QHash>
 #include <QLocalServer>
+#include <QSet>
 #include <QTimer>
 
 class QLocalSocket;
@@ -36,7 +37,7 @@ class PasskeyProviderServer : public QObject
     Q_OBJECT
 
 public:
-    explicit PasskeyProviderServer(PasskeyProviderHandler::Backend& backend, QObject* parent = nullptr);
+    PasskeyProviderServer(PasskeyProviderHandler::Backend& backend, PasskeyPrompt::Ui& ui, QObject* parent = nullptr);
     ~PasskeyProviderServer() override;
 
     bool start();
@@ -53,10 +54,12 @@ private:
     void readMessages(QLocalSocket* socket);
     void launchSync();
 
-    PasskeyProviderHandler m_handler;
+    PasskeyAppRequests m_requests;
     QLocalServer m_server;
     QTimer m_syncTimer;
     QHash<QLocalSocket*, QByteArray> m_buffers;
+    // Clients whose request is not answered yet, usually because the user is being asked
+    QSet<QLocalSocket*> m_waiting;
 
     Q_DISABLE_COPY(PasskeyProviderServer);
 };

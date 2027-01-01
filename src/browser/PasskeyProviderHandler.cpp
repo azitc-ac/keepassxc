@@ -27,6 +27,7 @@
 
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QPointer>
 #include <QUrl>
 #include <QUuid>
 
@@ -73,6 +74,12 @@ namespace
             return false;
         }
         return isSameOrSubdomain(host, rpId) || (host.contains('.') && isSameOrSubdomain(rpId, host));
+    }
+
+    // Websites choose these texts. In the normal fields of an entry, placeholders like {REF:P@I:...} would be replaced.
+    QString withoutPlaceholders(QString text)
+    {
+        return text.replace('{', '(').replace('}', ')');
     }
 
     bool readFlag(const Entry* entry, const QString& key)
@@ -150,7 +157,8 @@ QJsonObject PasskeyProviderHandler::getSettings() const
         algorithms.append(QJsonObject{{"algorithm", name}, {"enabled", true}});
     }
     const QJsonObject settings{{"registrationVerification", "Both"},
-                               {"signInVerification", "Both"},
+                               // KeePassXC asks for the confirmation itself
+                               {"signInVerification", "WindowsHello"},
                                {"algorithmPreferences", algorithms},
                                {"createPrfSecret", false},
                                {"checkForPluginUpdates", false}};
@@ -237,24 +245,13 @@ QJsonObject PasskeyProviderHandler::makeCredential(const QJsonObject& request)
 {
     const auto type = QStringLiteral("make_credential");
     const auto rpId = request["rpId"].toString();
-    const auto databases = m_backend.openDatabases();
     const auto targetEntry = request["targetEntry"].toObject();
-    const auto targetId = targetEntry.isEmpty() ? request["targetDatabase"].toObject()["id"].toString()
-                                                : targetEntry["databaseId"].toString();
-
-    // Never fall back to another database than the one the user picked
-    QSharedPointer<Database> db;
-    for (const auto& candidate : databases) {
-        if (targetId.isEmpty() || databaseId(candidate) == targetId) {
-            db = candidate;
-            break;
-        }
-    }
+    const auto db = targetDatabase(request);
     if (!db) {
         return errorResponse(type, "db_locked", "The selected database is not open");
     }
 
-    Entry* entry = nullptr;
+    QPointer<Entry> entry;
     if (!targetEntry.isEmpty()) {
         entry = db->rootGroup()->findEntryByUuid(Tools::hexToUuid(targetEntry["entryUuid"].toString()));
         if (!entry || !isUsable(entry)) {
@@ -298,11 +295,13 @@ QJsonObject PasskeyProviderHandler::makeCredential(const QJsonObject& request)
         entry = new Entry();
         entry->setUuid(QUuid::createUuid());
         entry->setGroup(passkeyGroup(db));
-        entry->setTitle(QObject::tr("%1 (Passkey)").arg(rpName.isEmpty() ? rpId : rpName));
-        entry->setUsername(userName);
-        entry->setUrl("https://" + rpId);
+        entry->setTitle(withoutPlaceholders(QObject::tr("%1 (Passkey)").arg(rpName.isEmpty() ? rpId : rpName)));
+        entry->setUsername(withoutPlaceholders(userName));
+        entry->setUrl(withoutPlaceholders("https://" + rpId));
         entry->setIcon(PASSKEY_ICON);
     }
+
+    const QScopedPointer<Entry> previous(isNew ? nullptr : entry->clone(Entry::CloneNoFlags));
 
     // The previous state, including a replaced passkey, stays in the history of the entry
     entry->beginUpdate();
@@ -323,6 +322,15 @@ QJsonObject PasskeyProviderHandler::makeCredential(const QJsonObject& request)
 
     // The website must not register a passkey that a crash could still lose
     if (!m_backend.saveDatabase(db)) {
+        // Saving can show a dialog, the entry could have been deleted meanwhile
+        if (entry && isNew) {
+            delete entry.data();
+        } else if (entry) {
+            entry->copyDataFrom(previous.data());
+            if (!entry->historyItems().isEmpty()) {
+                entry->removeHistoryItems({entry->historyItems().last()});
+            }
+        }
         return errorResponse(type, "internal_error", "The database could not be saved");
     }
 
@@ -359,8 +367,8 @@ QJsonObject PasskeyProviderHandler::getAssertion(const QJsonObject& request) con
                 entry->attributes()->value(EntryAttributes::KPEX_PASSKEY_PRIVATE_KEY_PEM),
                 readFlag(entry, EntryAttributes::KPEX_PASSKEY_FLAG_BE),
                 readFlag(entry, EntryAttributes::KPEX_PASSKEY_FLAG_BS),
-                request["userPresent"].toBool(true),
-                request["userVerified"].toBool(true));
+                request["userPresent"].toBool(),
+                request["userVerified"].toBool());
             if (assertion.signature.isEmpty()) {
                 return errorResponse(type, "internal_error", "Could not sign with this passkey");
             }
@@ -376,6 +384,35 @@ QJsonObject PasskeyProviderHandler::getAssertion(const QJsonObject& request) con
         }
     }
     return errorResponse(type, "not_found", "No matching passkey");
+}
+
+QList<PasskeyPrompt::Account> PasskeyProviderHandler::accounts(const QString& rpId, const QJsonArray& allowed)
+{
+    const auto response =
+        handle({{"type", "get_credentials"}, {"rpId", rpId}, {"allowCredentials", allowed}, {"includeDatabase", true}});
+    QList<PasskeyPrompt::Account> accounts;
+    for (const auto& item : response["credentials"].toArray()) {
+        const auto credential = item.toObject();
+        accounts << PasskeyPrompt::Account{credential["credentialId"].toString(),
+                                           credential["userName"].toString(),
+                                           credential["databaseId"].toString(),
+                                           credential["databaseName"].toString()};
+    }
+    return accounts;
+}
+
+QSharedPointer<Database> PasskeyProviderHandler::targetDatabase(const QJsonObject& request) const
+{
+    const auto targetEntry = request["targetEntry"].toObject();
+    const auto targetId = targetEntry.isEmpty() ? request["targetDatabase"].toObject()["id"].toString()
+                                                : targetEntry["databaseId"].toString();
+    // Never fall back to another database than the one the user picked
+    for (const auto& db : m_backend.openDatabases()) {
+        if (targetId.isEmpty() || databaseId(db) == targetId) {
+            return db;
+        }
+    }
+    return {};
 }
 
 // All passkeys when rpId is empty

@@ -60,6 +60,7 @@ class DatabaseWidget;
 class BrowserHost;
 class BrowserAction;
 #ifdef Q_OS_WIN
+class PasskeyConfirmation;
 class PasskeyProviderBackend;
 class PasskeyProviderServer;
 class VirtualSecurityKey;
@@ -221,6 +222,7 @@ private:
     QPointer<BrowserHost> m_browserHost;
 #ifdef Q_OS_WIN
     QScopedPointer<PasskeyProviderBackend> m_passkeyProviderBackend;
+    QScopedPointer<PasskeyConfirmation> m_passkeyConfirmation;
     QScopedPointer<PasskeyProviderServer> m_passkeyProviderServer;
     QScopedPointer<VirtualSecurityKey> m_virtualSecurityKey;
 #endif

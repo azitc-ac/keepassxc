@@ -117,6 +117,7 @@ void BrowserSettingsWidget::loadSettings()
     m_ui->searchInAllDatabases->setChecked(settings->searchInAllDatabases());
     m_ui->supportKphFields->setChecked(settings->supportKphFields());
     m_ui->allowLocalhostWithPasskeys->setChecked(settings->allowLocalhostWithPasskeys());
+    m_ui->systemPasskeyProvider->setChecked(settings->systemPasskeyProvider());
     m_ui->virtualSecurityKey->setChecked(settings->virtualSecurityKey());
     m_ui->virtualSecurityKeySharedComputer->setChecked(settings->virtualSecurityKeySharedComputer());
     m_ui->virtualSecurityKeySharedComputer->setEnabled(settings->virtualSecurityKey());
@@ -128,6 +129,7 @@ void BrowserSettingsWidget::loadSettings()
 #ifdef Q_OS_WIN
     m_ui->virtualSecurityKeyMissing->setVisible(!VirtualSecurityKey::isDriverInstalled());
 #else
+    m_ui->systemPasskeyProvider->hide();
     m_ui->virtualSecurityKey->hide();
     m_ui->virtualSecurityKeySharedComputer->hide();
     m_ui->virtualSecurityKeyMissing->hide();
@@ -258,6 +260,7 @@ void BrowserSettingsWidget::saveSettings()
     settings->setSearchInAllDatabases(m_ui->searchInAllDatabases->isChecked());
     settings->setSupportKphFields(m_ui->supportKphFields->isChecked());
     settings->setAllowLocalhostWithPasskeys(m_ui->allowLocalhostWithPasskeys->isChecked());
+    settings->setSystemPasskeyProvider(m_ui->systemPasskeyProvider->isChecked());
     settings->setVirtualSecurityKey(m_ui->virtualSecurityKey->isChecked());
     settings->setVirtualSecurityKeySharedComputer(m_ui->virtualSecurityKeySharedComputer->isChecked());
     settings->setNoMigrationPrompt(m_ui->noMigrationPrompt->isChecked());

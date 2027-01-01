@@ -28,6 +28,7 @@ private slots:
     void initTestCase();
     void testRejectsUnknownBusId();
     void testOnlyOneComputer();
+    void testBusIdIsValidOnce();
     void testDescriptors();
     void testInfo();
     void testRegisterAndSignIn_data();
@@ -37,6 +38,7 @@ private slots:
     void testDeclined();
     void testChosenAccount();
     void testUnknownPasskey();
+    void testAccountsAreNotRevealed();
     void testExcludedPasskeyNeedsConsent();
     void testUnlocksDatabase();
     void testUnlockCanceled();

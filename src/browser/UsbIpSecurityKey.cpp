@@ -205,12 +205,15 @@ void UsbIpSecurityKey::readImport(QTcpSocket* socket)
     }
     const auto request = socket->read(OPERATION_BYTES + BUS_ID_BYTES);
     const auto busId = m_busId.toLatin1().leftJustified(BUS_ID_BYTES, '\0');
-    if (read<quint16>(request, 2) != REQUEST_IMPORT || request.mid(OPERATION_BYTES) != busId || m_socket) {
+    if (read<quint16>(request, 2) != REQUEST_IMPORT || request.mid(OPERATION_BYTES) != busId
+        || !m_server.isListening()) {
         qWarning("Virtual security key: rejected an unknown client");
         socket->abort();
         return;
     }
     m_socket = socket;
+    // Everybody on this computer can read the bus ID from the driver now, so it is only valid once
+    m_server.close();
 
     QByteArray response;
     append<quint16>(response, VERSION);

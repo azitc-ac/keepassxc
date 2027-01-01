@@ -36,6 +36,8 @@ if(KPXC_FEATURE_BROWSER)
             CtapHid.cpp
             CustomTableWidget.cpp
             NativeMessageInstaller.cpp
+            PasskeyAppRequests.cpp
+            PasskeyConfirmation.cpp
             PasskeyProviderHandler.cpp
             PasskeyUtils.cpp
             SecurityKeyDevice.cpp

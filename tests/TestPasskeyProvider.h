@@ -40,6 +40,11 @@ private slots:
     void testMatchingEntries_data();
     void testMatchingEntries();
     void testInvalidRequests();
+    void testFailedSaveIsUndone();
+    void testPlaceholders();
+    void testPresenceIsNotAssumed();
+    void testAppNeedsConsent();
+    void testAppShowsReplacedEntry();
 };
 
 #endif // KEEPASSXC_TESTPASSKEYPROVIDER_H

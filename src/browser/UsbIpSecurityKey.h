@@ -32,7 +32,7 @@ class QTcpSocket;
  * Protocol: https://docs.kernel.org/usb/usbip_protocol.html
  *
  * Other users of this computer can reach the port as well. Only those who know the random bus ID can plug in the key,
- * and only one at a time.
+ * and only once. To plug it in again, create a new one.
  */
 class UsbIpSecurityKey : public QObject
 {

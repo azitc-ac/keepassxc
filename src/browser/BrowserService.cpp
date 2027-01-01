@@ -29,6 +29,7 @@
 #include "BrowserSettings.h"
 #ifdef Q_OS_WIN
 #include "ForegroundDialog.h"
+#include "PasskeyConfirmation.h"
 #include "PasskeyProviderServer.h"
 #include "VirtualSecurityKey.h"
 #endif
@@ -156,11 +157,17 @@ BrowserService::BrowserService()
 {
 #ifdef Q_OS_WIN
     m_passkeyProviderBackend.reset(new PasskeyProviderBackend(this));
-    m_passkeyProviderServer.reset(new PasskeyProviderServer(*m_passkeyProviderBackend));
+    m_passkeyConfirmation.reset(new PasskeyConfirmation(*m_passkeyProviderBackend));
+    m_passkeyProviderServer.reset(new PasskeyProviderServer(*m_passkeyProviderBackend, *m_passkeyConfirmation));
     m_virtualSecurityKey.reset(new VirtualSecurityKey(*m_passkeyProviderBackend));
     connect(qApp, &QCoreApplication::aboutToQuit, m_virtualSecurityKey.data(), [this] {
         m_virtualSecurityKey->setEnabled(false);
     });
+    // Not in databaseUnlocked(), that is also called when the user only switches to another tab
+    connect(getMainWindow(), &MainWindow::databaseUnlocked, this, [this](DatabaseWidget* dbWidget) {
+        m_virtualSecurityKey->databaseUnlocked(dbWidget->database());
+    });
+    connect(getMainWindow(), &MainWindow::databaseLocked, this, [this] { m_virtualSecurityKey->databaseLocked(); });
     // This service outlives the application object
     connect(qApp, &QCoreApplication::aboutToQuit, m_passkeyProviderServer.data(), &PasskeyProviderServer::stop);
 #endif
@@ -194,8 +201,12 @@ void BrowserService::setEnabled(bool enabled)
 
         m_browserHost->start();
 #ifdef Q_OS_WIN
-        m_passkeyProviderServer->start();
-        m_passkeyProviderServer->scheduleSync();
+        if (browserSettings()->systemPasskeyProvider()) {
+            m_passkeyProviderServer->start();
+            m_passkeyProviderServer->scheduleSync();
+        } else {
+            m_passkeyProviderServer->stop();
+        }
         m_virtualSecurityKey->setEnabled(browserSettings()->virtualSecurityKey(),
                                          browserSettings()->virtualSecurityKeySharedComputer());
 #endif
@@ -1846,7 +1857,6 @@ void BrowserService::databaseUnlocked(DatabaseWidget* dbWidget)
         m_browserHost->broadcastClientMessage(msg);
 #ifdef Q_OS_WIN
         m_passkeyProviderServer->scheduleSync();
-        m_virtualSecurityKey->databaseUnlocked(dbWidget->database());
 #endif
     }
 }

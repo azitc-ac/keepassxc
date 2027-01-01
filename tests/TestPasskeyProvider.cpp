@@ -17,6 +17,7 @@
 
 #include "TestPasskeyProvider.h"
 
+#include "browser/PasskeyAppRequests.h"
 #include "browser/PasskeyProviderHandler.h"
 #include "config-keepassx.h"
 #include "core/Database.h"
@@ -94,6 +95,22 @@ namespace
                                    {"rpId", RP_ID},
                                    {"clientDataHash", QString::fromLatin1(hash.toBase64())},
                                    {"allowCredentials", allowed}});
+        }
+    };
+
+    class FakeUi : public PasskeyPrompt::Ui
+    {
+    public:
+        int choice = 0;
+        QList<PasskeyPrompt> prompts;
+
+        void ask(const PasskeyPrompt& prompt, std::function<void(int)> done) override
+        {
+            prompts << prompt;
+            done(choice);
+        }
+        void cancel() override
+        {
         }
     };
 
@@ -302,4 +319,120 @@ void TestPasskeyProvider::testInvalidRequests()
     QCOMPARE(f.handler.handle({{"type", "get_assertion"}})["errorCode"].toString(), QString("internal_error"));
     f.create();
     QCOMPARE(f.signIn({}, "short")["errorCode"].toString(), QString("internal_error"));
+}
+
+void TestPasskeyProvider::testFailedSaveIsUndone()
+{
+    Fixture f;
+    f.backend.saveResult = false;
+    f.create();
+    QVERIFY(f.db->rootGroup()->entriesRecursive().isEmpty());
+
+    f.backend.saveResult = true;
+    const auto oldId = f.create()["credentialId"].toString();
+    auto* entry = f.db->rootGroup()->entriesRecursive().first();
+    f.backend.saveResult = false;
+    const QJsonObject target{{"entryUuid", entry->uuidToHex()}, {"databaseId", f.db->rootGroup()->uuidToHex()}};
+    QVERIFY(!f.create({{"targetEntry", target}}).contains("credentialId"));
+    QCOMPARE(entry->attributes()->value(EntryAttributes::KPEX_PASSKEY_CREDENTIAL_ID), oldId);
+    QCOMPARE(entry->historyItems().size(), 0);
+}
+
+void TestPasskeyProvider::testPlaceholders()
+{
+    Fixture f;
+    auto* secret = new Entry();
+    secret->setUuid(QUuid::createUuid());
+    secret->setGroup(f.db->rootGroup());
+    secret->setTitle("Bank");
+    secret->setPassword("secret");
+    const auto reference = QString("{REF:P@I:%1}").arg(secret->uuidToHex());
+
+    const auto id = f.create({{"userName", reference}, {"rpName", reference}})["credentialId"].toString();
+    QVERIFY(!id.isEmpty());
+    for (auto* entry : f.db->rootGroup()->entriesRecursive()) {
+        if (entry != secret) {
+            QVERIFY(!entry->resolveMultiplePlaceholders(entry->username()).contains("secret"));
+            QVERIFY(!entry->resolveMultiplePlaceholders(entry->title()).contains("secret"));
+            // The website gets its own name back
+            QCOMPARE(entry->attributes()->value(EntryAttributes::KPEX_PASSKEY_USERNAME), reference);
+        }
+    }
+}
+
+void TestPasskeyProvider::testPresenceIsNotAssumed()
+{
+    Fixture f;
+    f.create();
+    const auto authData = QByteArray::fromBase64(f.signIn({}, testHash())["authenticatorData"].toString().toLatin1());
+    QVERIFY(authData.size() >= 37);
+    QCOMPARE(static_cast<int>(authData[32] & 0x05), 0);
+}
+
+void TestPasskeyProvider::testAppNeedsConsent()
+{
+    Fixture f;
+    FakeUi ui;
+    PasskeyAppRequests app(f.backend, ui);
+    QList<QJsonObject> responses;
+    const auto send = [&](const QJsonObject& request) {
+        app.handle(request, [&](const QJsonObject& response) { responses << response; });
+    };
+    const QJsonObject create{{"type", "make_credential"},
+                             {"rpId", RP_ID},
+                             {"userId", "dXNlcg"},
+                             {"userName", "alice"},
+                             {"pubKeyCredParams", QJsonArray{-7}}};
+    const QJsonObject signIn{{"type", "get_assertion"},
+                             {"rpId", RP_ID},
+                             {"clientDataHash", QString::fromLatin1(testHash().toBase64())},
+                             {"userPresent", true},
+                             {"userVerified", true}};
+
+    ui.choice = -1;
+    send(create);
+    QVERIFY(responses.last().contains("errorCode"));
+    QVERIFY(f.db->rootGroup()->entriesRecursive().isEmpty());
+    ui.choice = 0;
+    send(create);
+    QVERIFY(responses.last().contains("credentialId"));
+    QCOMPARE(ui.prompts.size(), 2);
+    QCOMPARE(ui.prompts.last().action, PasskeyPrompt::Register);
+    QCOMPARE(ui.prompts.last().rpId, RP_ID);
+
+    ui.choice = -1;
+    send(signIn);
+    QVERIFY(responses.last().contains("errorCode"));
+    QVERIFY(!responses.last().contains("signature"));
+    ui.choice = 0;
+    send(signIn);
+    QCOMPARE(ui.prompts.size(), 4);
+    const auto authData = QByteArray::fromBase64(responses.last()["authenticatorData"].toString().toLatin1());
+    QVERIFY(authData.size() >= 37);
+    QCOMPARE(static_cast<int>(authData[32] & 0x05), 0x05);
+
+    // Everything else is answered without a prompt, and unknown passkeys as well
+    send({{"type", "ping"}});
+    QCOMPARE(responses.last()["status"].toString(), QString("ready"));
+    auto unknown = signIn;
+    unknown["allowCredentials"] = QJsonArray{"unknown"};
+    send(unknown);
+    QCOMPARE(responses.last()["errorCode"].toString(), QString("not_found"));
+    QCOMPARE(ui.prompts.size(), 4);
+    QCOMPARE(responses.size(), 6);
+}
+
+void TestPasskeyProvider::testAppShowsReplacedEntry()
+{
+    Fixture f;
+    f.create();
+    auto* entry = f.db->rootGroup()->entriesRecursive().first();
+    entry->setTitle("My entry");
+    FakeUi ui;
+    ui.choice = -1;
+    PasskeyAppRequests app(f.backend, ui);
+    const QJsonObject target{{"entryUuid", entry->uuidToHex()}, {"databaseId", f.db->rootGroup()->uuidToHex()}};
+    app.handle({{"type", "make_credential"}, {"rpId", RP_ID}, {"targetEntry", target}}, [](const QJsonObject&) {});
+    QCOMPARE(ui.prompts.size(), 1);
+    QCOMPARE(ui.prompts[0].replacedEntry, QString("My entry"));
 }

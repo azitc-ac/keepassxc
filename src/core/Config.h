@@ -166,6 +166,7 @@ public:
         Browser_CustomBrowserType,
         Browser_CustomBrowserLocation,
         Browser_AllowLocalhostWithPasskeys,
+        Browser_SystemPasskeyProvider,
         Browser_VirtualSecurityKey,
         Browser_VirtualSecurityKeySharedComputer,
 #ifdef QT_DEBUG
