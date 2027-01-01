@@ -38,12 +38,15 @@ jobs:
 
       - name: Configure
         run: |
+          gem install asciidoctor --no-document
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
             "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
             -DVCPKG_TARGET_TRIPLET=x64-windows `
             "-DCMAKE_PREFIX_PATH=C:/Qt/$env:QT_VERSION/msvc2022_64" `
             -DX_VCPKG_APPLOCAL_DEPS_INSTALL=ON `
-            -DWITH_TESTS=ON -DKPXC_FEATURE_DOCS=OFF -DKPXC_FEATURE_UPDATES=OFF
+            "-DASCIIDOCTOR_EXE=$((Get-Command asciidoctor.bat).Source.Replace('\', '/'))" `
+            -DWITH_TESTS=ON -DKPXC_FEATURE_UPDATES=OFF
 
       - name: Build
         run: cmake --build build --config Release --parallel
@@ -56,13 +59,28 @@ jobs:
       - name: Package
         run: |
           Set-Location build
-          cpack -G ZIP -C Release
+          cpack -G "ZIP;WIX" -C Release
+          if ($LASTEXITCODE) { Get-Content _CPack_Packages\*\WIX\wix.log -Tail 60; exit 1 }
+          $msi = Get-ChildItem *.msi
+          ..\share\windows\setup\build-setup.ps1 -Msi $msi -Version "2.8.0.$env:GITHUB_RUN_NUMBER" -Out "$pwd\$($msi.BaseName)-Setup.exe"
 
       - uses: actions/upload-artifact@v4
         with:
           name: KeePassXC-passkey-prototype
-          path: build/*.zip
+          path: |
+            build/*.zip
+            build/*-Setup.exe
           if-no-files-found: error
+
+      - name: Install and uninstall
+        run: |
+          $setup = (Get-ChildItem build\*-Setup.exe).FullName
+          $program = 'C:\Program Files\KeePassXC\KeePassXC.exe'
+          $p = Start-Process $setup '/quiet /norestart /log install.log' -Wait -PassThru
+          if ($p.ExitCode -notin 0, 3010 -or -not (Test-Path $program)) { Get-Content install.log; throw "Install: $($p.ExitCode)" }
+          if (Test-Path 'C:\Program Files\USBip') { throw 'The driver was installed without being selected' }
+          $p = Start-Process $setup '/uninstall /quiet /norestart /log uninstall.log' -Wait -PassThru
+          if ($p.ExitCode -notin 0, 3010 -or (Test-Path $program)) { Get-Content uninstall.log; throw "Uninstall: $($p.ExitCode)" }
 
       - name: Check that the tests notice broken code
         run: |

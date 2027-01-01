@@ -63,6 +63,27 @@
             <RegistryValue Root="HKCU" Key="Software\KeePassXC" Name="AddedToPATH" Type="integer" Value="1" KeyPath="yes" />
         </Component>
 
+        <!-- USB driver for passkeys in remote desktop sessions. The setup program installs it after this package, so a
+             driver that is found here belongs to someone else, unless an earlier version has left its mark. -->
+        <Property Id="USBDRIVER_SELECTED" Secure="yes" />
+        <Property Id="USBDRIVER">
+            <RegistrySearch Id="UsbDriverSearch" Root="HKLM" Key="Software\KeePassXC" Name="InstalledUsbDriver" Type="raw" Win64="yes" />
+        </Property>
+        <Property Id="USBIP_DIR">
+            <RegistrySearch Id="UsbIpSearch" Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{199505b0-b93d-4521-a8c7-897818e0205a}_is1" Name="InstallLocation" Type="raw" Win64="yes" />
+        </Property>
+        <Component Id="UsbDriverMark" Guid="*" Directory="INSTALL_ROOT">
+            <Condition>USBDRIVER OR (USBDRIVER_SELECTED = "1" AND NOT USBIP_DIR)</Condition>
+            <RegistryValue Root="HKLM" Key="Software\KeePassXC" Name="InstalledUsbDriver" Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+        <Component Id="UsbDriverLicense" Guid="*" Directory="INSTALL_ROOT">
+            <Condition>USBDRIVER OR (USBDRIVER_SELECTED = "1" AND NOT USBIP_DIR)</Condition>
+            <File Id="UsbDriverLicenseFile" Name="USBip-LICENSE.txt" Source="$(var.KPXC_SOURCE_DIR)/share/windows/setup/USBip-LICENSE.txt" KeyPath="yes" />
+        </Component>
+        <SetProperty Id="RemoveUsbDriver" Before="RemoveUsbDriver" Sequence="execute"
+            Value="&quot;[USBIP_DIR]unins000.exe&quot; /VERYSILENT /SUPPRESSMSGBOXES /NORESTART">USBIP_DIR</SetProperty>
+        <CustomAction Id="RemoveUsbDriver" BinaryKey="WixCA" DllEntry="WixQuietExec64" Execute="deferred" Impersonate="no" Return="ignore" />
+
         <DirectoryRef Id="TARGETDIR">
             <!-- Startmenu shortcuts -->
             <Directory Id="ProgramMenuFolder">
@@ -129,6 +150,8 @@
             <ComponentRef Id="Autostart" />
             <ComponentRef Id="DesktopShortcut" />
             <ComponentRef Id="AddKeePassXCToPath"/>
+            <ComponentRef Id="UsbDriverMark" />
+            <ComponentRef Id="UsbDriverLicense" />
         </FeatureRef>
 
         <!-- Action to launch application after installer exits -->
@@ -146,6 +169,7 @@
         <InstallExecuteSequence>
             <Custom Action="KillKeePassXC" Before="InstallValidate" />
             <Custom Action="KillKeePassXCProxy" Before="InstallValidate" />
+            <Custom Action="RemoveUsbDriver" Before="RemoveFiles">REMOVE = "ALL" AND NOT UPGRADINGPRODUCTCODE AND USBDRIVER AND USBIP_DIR</Custom>
             <!-- Prevent pinned taskbar shortcut from being removed -->
             <RemoveShortcuts Suppress="yes" />
         </InstallExecuteSequence>

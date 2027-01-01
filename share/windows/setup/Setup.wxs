@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Installs KeePassXC together with everything it needs. The USB driver is optional. Built by build-setup.ps1. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"
+    xmlns:bal="http://schemas.microsoft.com/wix/BalExtension"
+    xmlns:util="http://schemas.microsoft.com/wix/UtilExtension">
+    <Bundle Name="KeePassXC (passkey prototype)"
+        Version="$(var.Version)"
+        Manufacturer="azitc-ac"
+        AboutUrl="https://github.com/azitc-ac/keepassxc"
+        UpgradeCode="{3B0C6D0B-3C5E-4E0B-9C53-5D0B7A3C8E41}"
+        IconSourceFile="$(var.SourceDir)\share\windows\keepassxc.ico"
+        DisableModify="yes"
+        Compressed="yes">
+
+        <BootstrapperApplicationRef Id="WixStandardBootstrapperApplication.HyperlinkLicense">
+            <bal:WixStandardBootstrapperApplication
+                LicenseUrl="https://www.gnu.org/licenses/old-licenses/gpl-2.0.html"
+                LogoFile="$(var.Logo)"
+                ThemeFile="$(var.SourceDir)\share\windows\setup\Theme.xml"
+                LocalizationFile="$(var.SourceDir)\share\windows\setup\Theme.wxl"
+                LaunchTarget="[ProgramFiles64Folder]KeePassXC\KeePassXC.exe"
+                SuppressOptionsUI="yes" />
+        </BootstrapperApplicationRef>
+
+        <!-- Check box in Theme.xml, or on the command line: InstallUsbDriver=1 -->
+        <Variable Name="InstallUsbDriver" Type="numeric" Value="0" bal:Overridable="yes" />
+
+        <!-- The prototype must not silently replace a KeePassXC that is in daily use -->
+        <util:ProductSearch Id="FindKeePassXC" UpgradeCode="{88785A72-3EAE-4F29-89E3-BC6B19BA9A5B}" Result="version" Variable="InstalledKeePassXC" />
+        <bal:Condition Message="KeePassXC is already installed on this computer and this prototype would replace it. Please use the portable version instead, or uninstall KeePassXC first."><![CDATA[NOT InstalledKeePassXC OR InstalledKeePassXC = v0.0.0.0 OR InstalledKeePassXC >= v2.8.0]]></bal:Condition>
+        <bal:Condition Message="KeePassXC needs a 64-bit version of Windows 10 or later."><![CDATA[VersionNT64 >= v10.0]]></bal:Condition>
+
+        <util:RegistrySearch Id="FindRuntime" Root="HKLM" Key="SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64" Value="Minor" Win64="yes" Variable="RuntimeMinor" />
+        <util:RegistrySearch Id="FindUsbIp" Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{199505b0-b93d-4521-a8c7-897818e0205a}_is1" Value="DisplayVersion" Win64="yes" Variable="UsbIpVersion" />
+
+        <Chain>
+            <ExePackage Id="Runtime"
+                DisplayName="Microsoft Visual C++ Redistributable"
+                SourceFile="$(var.Runtime)"
+                DetectCondition="RuntimeMinor &gt;= $(var.RuntimeMinor)"
+                InstallCommand="/install /quiet /norestart"
+                Permanent="yes"
+                PerMachine="yes">
+                <ExitCode Value="3010" Behavior="scheduleReboot" />
+                <ExitCode Value="1638" Behavior="success" />
+            </ExePackage>
+
+            <MsiPackage Id="KeePassXC" SourceFile="$(var.Msi)">
+                <MsiProperty Name="USBDRIVER_SELECTED" Value="[InstallUsbDriver]" />
+            </MsiPackage>
+
+            <!-- Removed by the KeePassXC package, see wix-template.xml. An existing installation is left alone. -->
+            <ExePackage Id="UsbIp"
+                DisplayName="USB driver (USBip)"
+                SourceFile="$(var.UsbIp)"
+                DetectCondition="UsbIpVersion"
+                InstallCondition="InstallUsbDriver = 1"
+                InstallCommand="/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RESTARTEXITCODE=3010 /TYPE=compact"
+                Permanent="yes"
+                PerMachine="yes">
+                <ExitCode Value="3010" Behavior="scheduleReboot" />
+            </ExePackage>
+        </Chain>
+    </Bundle>
+</Wix>
