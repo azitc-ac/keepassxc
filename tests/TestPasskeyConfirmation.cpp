@@ -23,11 +23,11 @@
 #include "core/Database.h"
 #include "core/Group.h"
 #include "crypto/Crypto.h"
+#include "gui/Application.h"
 #include "gui/PasswordWidget.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 
-#include <QApplication>
 #include <QCryptographicHash>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -36,7 +36,17 @@
 #include <QTemporaryDir>
 #include <QTest>
 
-QTEST_MAIN(TestPasskeyConfirmation)
+// The widgets need the theme of the real application
+int main(int argc, char* argv[])
+{
+    Application app(argc, argv);
+    app.setApplicationName("KeePassXC");
+    app.setQuitOnLastWindowClosed(false);
+    app.applyTheme();
+    TestPasskeyConfirmation tc;
+    QTEST_SET_MAIN_SOURCE_PATH
+    return QTest::qExec(&tc, argc, argv);
+}
 
 namespace
 {

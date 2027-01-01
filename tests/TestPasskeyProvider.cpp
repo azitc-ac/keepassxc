@@ -94,7 +94,9 @@ namespace
             return handler.handle({{"type", "get_assertion"},
                                    {"rpId", RP_ID},
                                    {"clientDataHash", QString::fromLatin1(hash.toBase64())},
-                                   {"allowCredentials", allowed}});
+                                   {"allowCredentials", allowed},
+                                   {"userPresent", true},
+                                   {"userVerified", true}});
         }
     };
 
@@ -368,7 +370,10 @@ void TestPasskeyProvider::testPresenceIsNotAssumed()
 {
     Fixture f;
     f.create();
-    const auto authData = QByteArray::fromBase64(f.signIn({}, testHash())["authenticatorData"].toString().toLatin1());
+    const auto response = f.handler.handle({{"type", "get_assertion"},
+                                            {"rpId", RP_ID},
+                                            {"clientDataHash", QString::fromLatin1(testHash().toBase64())}});
+    const auto authData = QByteArray::fromBase64(response["authenticatorData"].toString().toLatin1());
     QVERIFY(authData.size() >= 37);
     QCOMPARE(static_cast<int>(authData[32] & 0x05), 0);
 }
