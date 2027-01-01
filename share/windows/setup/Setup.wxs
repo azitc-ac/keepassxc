@@ -47,8 +47,6 @@
 
             <MsiPackage Id="KeePassXC" SourceFile="$(var.Msi)">
                 <MsiProperty Name="USBDRIVER_SELECTED" Value="[InstallUsbDriver]" />
-                <!-- Install all files even if the replaced KeePassXC has newer ones, they are removed together with it -->
-                <MsiProperty Name="REINSTALLMODE" Value="amus" />
             </MsiPackage>
 
             <!-- Removed by the KeePassXC package, see wix-template.xml. An existing installation is left alone. -->
