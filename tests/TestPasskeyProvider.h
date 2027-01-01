@@ -45,6 +45,7 @@ private slots:
     void testPresenceIsNotAssumed();
     void testAppNeedsConsent();
     void testAppShowsReplacedEntry();
+    void testAppSavesToShownDatabase();
 };
 
 #endif // KEEPASSXC_TESTPASSKEYPROVIDER_H

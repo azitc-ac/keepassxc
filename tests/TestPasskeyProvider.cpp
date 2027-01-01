@@ -103,10 +103,14 @@ namespace
     public:
         int choice = 0;
         QList<PasskeyPrompt> prompts;
+        std::function<void()> whileAsking;
 
         void ask(const PasskeyPrompt& prompt, std::function<void(int)> done) override
         {
             prompts << prompt;
+            if (whileAsking) {
+                whileAsking();
+            }
             done(choice);
         }
         void cancel() override
@@ -435,4 +439,17 @@ void TestPasskeyProvider::testAppShowsReplacedEntry()
     app.handle({{"type", "make_credential"}, {"rpId", RP_ID}, {"targetEntry", target}}, [](const QJsonObject&) {});
     QCOMPARE(ui.prompts.size(), 1);
     QCOMPARE(ui.prompts[0].replacedEntry, QString("My entry"));
+}
+
+void TestPasskeyProvider::testAppSavesToShownDatabase()
+{
+    Fixture f;
+    const auto other = QSharedPointer<Database>::create();
+    FakeUi ui;
+    // The user switches to another database, which is the first one then
+    ui.whileAsking = [&] { f.backend.databases.prepend(other); };
+    PasskeyAppRequests app(f.backend, ui);
+    app.handle({{"type", "make_credential"}, {"rpId", RP_ID}, {"userId", "dXNlcg"}}, [](const QJsonObject&) {});
+    QCOMPARE(f.db->rootGroup()->entriesRecursive().size(), 1);
+    QVERIFY(other->rootGroup()->entriesRecursive().isEmpty());
 }

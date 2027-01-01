@@ -34,6 +34,8 @@ MUTATIONS = [
     ("src/browser/PasskeyAppRequests.cpp",
      "if (type == \"get_assertion\") {", "if (false) {", "testAppNeedsConsent"),
     ("src/browser/PasskeyAppRequests.cpp",
+     "if (target.isEmpty()) {", "if (false) {", "testAppSavesToShownDatabase"),
+    ("src/browser/PasskeyAppRequests.cpp",
      "prompt.replacedEntry = ", "const auto unused = ", "testAppShowsReplacedEntry"),
     ("src/browser/PasskeyProviderHandler.cpp",
      "delete entry.data();", "", "testFailedSaveIsUndone"),

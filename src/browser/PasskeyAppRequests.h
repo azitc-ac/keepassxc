@@ -44,7 +44,6 @@ private:
     void create(const QJsonObject& request, Respond respond);
     void ask(const PasskeyPrompt& prompt, const QString& type, Respond respond, std::function<QJsonObject(int)> accepted);
 
-    PasskeyProviderHandler::Backend& m_backend;
     PasskeyProviderHandler m_handler;
     PasskeyPrompt::Ui& m_ui;
 

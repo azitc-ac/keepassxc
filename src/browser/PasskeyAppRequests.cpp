@@ -33,8 +33,7 @@ namespace
 } // namespace
 
 PasskeyAppRequests::PasskeyAppRequests(PasskeyProviderHandler::Backend& backend, PasskeyPrompt::Ui& ui)
-    : m_backend(backend)
-    , m_handler(backend)
+    : m_handler(backend)
     , m_ui(ui)
 {
 }
@@ -105,7 +104,14 @@ void PasskeyAppRequests::create(const QJsonObject& request, Respond respond)
             prompt.replacedEntry = entry->title().isEmpty() ? QObject::tr("(no title)") : entry->title();
         }
     }
-    ask(prompt, request["type"].toString(), std::move(respond), [this, request](int) { return m_handler.handle(request); });
+    // The user can switch to another database while the prompt is open
+    auto confirmed = request;
+    if (target.isEmpty()) {
+        confirmed["targetDatabase"] = QJsonObject{{"id", db->rootGroup()->uuidToHex()}};
+    }
+    ask(prompt, request["type"].toString(), std::move(respond), [this, confirmed](int) {
+        return m_handler.handle(confirmed);
+    });
 }
 
 void PasskeyAppRequests::ask(const PasskeyPrompt& prompt,
