@@ -11,6 +11,10 @@ WICHTIG
 NEU IN VORABVERSION {NUMBER}
 {NEWS}
 
+NEU IN VORABVERSION 6
+- Gleiche Qt-Version wie das offizielle KeePassXC (6.11.2 statt 6.8.3). Damit sind auch die Sicherheitskorrekturen in
+  dieser Programmbibliothek enthalten. Künftige Vorabversionen übernehmen die Version automatisch.
+
 NEU IN VORABVERSION 5
 - Klare Auskunft statt falscher Frage: Kennt die Website deinen Passkey schon, sagt KeePassXC das und nennt den
   Eintrag ("No new passkey will be saved"). Vorher fragte es nach einem neuen Passkey oder kündigte an, den alten zu

@@ -5,6 +5,9 @@ Auf Basis von KeePassXC {UPSTREAM}. Passkeys aus KeePassXC direkt über Windows 
 ### Neu in Vorabversion {NUMBER}
 {NEWS}
 
+### Neu in Vorabversion 6
+- **Gleiche Qt-Version wie das offizielle KeePassXC** (6.11.2 statt 6.8.3). Damit sind auch die Sicherheitskorrekturen in dieser Programmbibliothek enthalten. Künftige Vorabversionen übernehmen die Version automatisch.
+
 ### Neu in Vorabversion 5
 - **Klare Auskunft statt falscher Frage:** Kennt die Website deinen Passkey schon, sagt KeePassXC das und nennt den Eintrag ("No new passkey will be saved"). Vorher fragte es nach einem neuen Passkey oder kündigte an, den alten zu ersetzen, obwohl danach nichts gespeichert wurde.
 - **Anleitung** mit den Schritten für einen Cloud-PC (Windows 365).
@@ -41,6 +44,8 @@ Zuerst `ANLEITUNG.txt` lesen.
 
 ### Geprüft
 Vorabversion {NUMBER}: {TESTED}
+
+Vorabversion 6: Passkey ersetzen, Website kennt den Passkey schon und anmelden: am PC mit Edge und in einer Remotesitzung (mstsc) mit Firefox, auf einer lokalen Testseite. Setup über Vorabversion 5.
 
 Vorabversion 5: Website kennt den Passkey schon, Passkey ersetzen und anmelden: am PC mit Edge und in einer Remotesitzung (mstsc) mit Firefox, auf einer lokalen Testseite. Setup über Vorabversion 4.
 
