@@ -47,4 +47,7 @@ if(KPXC_FEATURE_BROWSER)
 
     add_library(browser STATIC ${browser_SOURCES})
     target_link_libraries(browser Qt6::Core Qt6::Concurrent Qt6::Widgets Qt6::Network ${BOTAN_LIBRARIES})
+    if(WIN32)
+        target_link_libraries(browser Wtsapi32.lib)
+    endif()
 endif()

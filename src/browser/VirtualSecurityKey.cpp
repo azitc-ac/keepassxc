@@ -42,6 +42,7 @@
 
 #include <objbase.h>
 #include <shlobj.h>
+#include <wtsapi32.h>
 
 namespace
 {
@@ -75,6 +76,28 @@ namespace
         version.wSuiteMask = VER_SUITE_SINGLEUSERTS;
         const auto condition = VerSetConditionMask(0, VER_SUITENAME, VER_OR);
         return !VerifyVersionInfoW(&version, VER_SUITENAME, condition);
+    }
+
+    // Only while this session is in use. A server lets two administrators work at the same time, and after a
+    // disconnect somebody else can sign in while this program keeps running.
+    bool isOnlyActiveSession()
+    {
+        DWORD ownSession = 0;
+        PWTS_SESSION_INFOW sessions = nullptr;
+        DWORD count = 0;
+        if (!ProcessIdToSessionId(GetCurrentProcessId(), &ownSession)
+            || !WTSEnumerateSessionsW(WTS_CURRENT_SERVER_HANDLE, 0, 1, &sessions, &count)) {
+            return false;
+        }
+        bool ownActive = false;
+        bool othersActive = false;
+        for (DWORD i = 0; i < count; ++i) {
+            if (sessions[i].State == WTSActive) {
+                (sessions[i].SessionId == ownSession ? ownActive : othersActive) = true;
+            }
+        }
+        WTSFreeMemory(sessions);
+        return ownActive && !othersActive;
     }
 
     bool isRemoteSession()
@@ -120,7 +143,7 @@ void VirtualSecurityKey::setEnabled(bool enabled)
 
 void VirtualSecurityKey::update()
 {
-    if (!m_enabled || !isRemoteSession()) {
+    if (!m_enabled || !isRemoteSession() || !isOnlyActiveSession()) {
         unplug();
         m_retry = {};
     } else if (!(m_device && m_device->isPluggedIn()) && !m_process && m_retry.hasExpired()) {
