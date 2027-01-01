@@ -31,7 +31,6 @@
 #include <QLabel>
 #include <QProcess>
 #include <QPushButton>
-#include <QTimer>
 #include <QVBoxLayout>
 
 #include <chrono>
@@ -332,14 +331,26 @@ void VirtualSecurityKey::ask(const CtapAuthenticator::Prompt& prompt, std::funct
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, dialog);
     auto* confirm = buttons->addButton(action, QDialogButtonBox::AcceptRole);
     confirm->setDefault(true);
-    confirm->setEnabled(false);
-    QTimer::singleShot(CONFIRM_DELAY, confirm, [confirm] { confirm->setEnabled(true); });
+    confirm->setFocus();
     layout->addWidget(buttons);
     connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
     connect(buttons,
             &QDialogButtonBox::accepted,
             dialog,
-            [this, dialog, prompt, selected, password, error, needsPasswordNow, showPassword, attempts = 0]() mutable {
+            [this,
+             dialog,
+             prompt,
+             selected,
+             password,
+             error,
+             needsPasswordNow,
+             showPassword,
+             tooEarly = QDeadlineTimer(CONFIRM_DELAY),
+             attempts = 0]() mutable {
+                // A disabled button would pass the keyboard focus on to the one for canceling
+                if (!tooEarly.hasExpired()) {
+                    return;
+                }
                 if (needsPasswordNow() && password->isHidden()) {
                     // The last verification expired while the prompt was open
                     showPassword();
