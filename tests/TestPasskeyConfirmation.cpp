@@ -33,6 +33,7 @@
 #include <QDialogButtonBox>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QTemporaryDir>
 #include <QTest>
 
 QTEST_MAIN(TestPasskeyConfirmation)
@@ -114,7 +115,10 @@ namespace
 void TestPasskeyConfirmation::initTestCase()
 {
     QVERIFY(Crypto::init());
-    Config::createTempFileInstance();
+    // Not the settings of the user
+    static QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Config::createConfigFromFile(dir.filePath("roaming.ini"), dir.filePath("local.ini"));
 }
 
 void TestPasskeyConfirmation::testConfirm()
