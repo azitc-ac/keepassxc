@@ -83,6 +83,27 @@ jobs:
           $p = Start-Process $setup '/uninstall /quiet /norestart /log uninstall.log' -Wait -PassThru
           if ($p.ExitCode -notin 0, 3010 -or (Test-Path $program)) { Get-Content uninstall.log; throw "Uninstall: $($p.ExitCode)" }
 
+      - name: Replace an installed KeePassXC
+        run: |
+          Invoke-WebRequest https://github.com/keepassxreboot/keepassxc/releases/download/2.8.0/KeePassXC-2.8.0-x64.msi -OutFile official.msi
+          $expected = '4f105af5ba780428718c8be5614cf95deceed5cb3b474a9bd624c5df81cec6e5'
+          if ((Get-FileHash official.msi).Hash -ne $expected) { throw 'Unexpected download' }
+          $p = Start-Process msiexec '/i official.msi /quiet /norestart' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "KeePassXC 2.8.0: $($p.ExitCode)" }
+          $setup = (Get-ChildItem build\*-Setup.exe).FullName
+          $p = Start-Process $setup '/quiet /norestart /log replace.log' -Wait -PassThru
+          if ($p.ExitCode -notin 0, 3010) { Get-Content replace.log; throw "Replace: $($p.ExitCode)" }
+          # The replaced version has newer libraries, which must not be missing afterwards
+          Expand-Archive (Get-ChildItem build\*.zip).FullName package
+          $root = (Get-ChildItem package -Directory).FullName
+          $wrong = Get-ChildItem $root -Recurse -File | Where-Object Name -ne '.portable' | Where-Object {
+            $installed = Join-Path 'C:\Program Files\KeePassXC' $_.FullName.Substring($root.Length + 1)
+            -not (Test-Path $installed) -or (Get-FileHash $installed).Hash -ne (Get-FileHash $_).Hash
+          }
+          if ($wrong) { throw "Missing or old: $($wrong.Name)" }
+          $p = Start-Process $setup '/uninstall /quiet /norestart' -Wait -PassThru
+          if ($p.ExitCode -notin 0, 3010) { throw "Uninstall: $($p.ExitCode)" }
+
       - name: Check that the tests notice broken code
         run: |
           $env:PATH = "C:\Qt\$env:QT_VERSION\msvc2022_64\bin;$env:GITHUB_WORKSPACE\build\vcpkg_installed\x64-windows\bin;$env:PATH"
