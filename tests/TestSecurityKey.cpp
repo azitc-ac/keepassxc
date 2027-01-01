@@ -530,6 +530,24 @@ void TestSecurityKey::testExcludedPasskeyNeedsConsent()
     QCOMPARE(f.db->rootGroup()->entriesRecursive().size(), 1);
 }
 
+void TestSecurityKey::testOnePasskeyPerAccount()
+{
+    Fixture f;
+    const auto oldId = Fixture::credentialId(f.registerPasskey());
+    QVERIFY(f.ui.prompts.last().replacedEntry.isEmpty());
+    const QCborMap exclude{{5, QCborArray{descriptor(oldId)}}};
+    f.registerPasskey(-7, "alice", exclude);
+    QVERIFY(f.ui.prompts.last().replacedEntry.isEmpty());
+    QCOMPARE(f.signIn(oldId).status(), static_cast<quint8>(CtapAuthenticator::Success));
+
+    const auto newId = Fixture::credentialId(f.registerPasskey());
+    QVERIFY(!newId.isEmpty());
+    QCOMPARE(f.ui.prompts.last().replacedEntry, QString("Example (Passkey)"));
+    QCOMPARE(f.db->rootGroup()->entriesRecursive().size(), 1);
+    QCOMPARE(f.signIn(newId).status(), static_cast<quint8>(CtapAuthenticator::Success));
+    QCOMPARE(f.signIn(oldId).status(), static_cast<quint8>(CtapAuthenticator::NoCredentials));
+}
+
 void TestSecurityKey::testUnlocksDatabase()
 {
     Fixture f;

@@ -224,6 +224,13 @@ void CtapAuthenticator::makeCredential(const QCborMap& params)
                                    db->rootGroup()->uuidToHex(),
                                    PasskeyProviderHandler::databaseName(db)};
         prompt.verify = verify;
+        const auto userId = encode(params[3].toMap()[QLatin1String("id")].toByteArray());
+        const auto excluded = params[5].toArray();
+        const auto* entry = m_handler.replacedEntry(db, {{"rpId", prompt.rpId}, {"userId", userId}});
+        // An excluded passkey stays, the request fails after the prompt
+        if (entry && (excluded.isEmpty() || findAccounts(prompt.rpId, excluded).isEmpty())) {
+            prompt.replacedEntry = PasskeyProviderHandler::entryName(entry);
+        }
         ask(prompt, [this, params, verify, id = prompt.accounts.first().databaseId](int) {
             auto target = params;
             target[QLatin1String("database")] = id;

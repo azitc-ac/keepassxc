@@ -82,6 +82,12 @@ namespace
         return text.replace('{', '(').replace('}', ')');
     }
 
+    // Accepts both alphabets, with and without padding
+    QByteArray fromBase64(QString text)
+    {
+        return QByteArray::fromBase64(text.replace('+', '-').replace('/', '_').toLatin1(), QByteArray::Base64UrlEncoding);
+    }
+
     bool readFlag(const Entry* entry, const QString& key)
     {
         return !entry->attributes()->hasKey(key) || entry->attributes()->value(key) != QStringLiteral("0");
@@ -251,17 +257,14 @@ QJsonObject PasskeyProviderHandler::makeCredential(const QJsonObject& request)
         return errorResponse(type, "db_locked", "The selected database is not open");
     }
 
-    QPointer<Entry> entry;
-    if (!targetEntry.isEmpty()) {
-        entry = db->rootGroup()->findEntryByUuid(Tools::hexToUuid(targetEntry["entryUuid"].toString()));
-        if (!entry || !isUsable(entry)) {
-            return errorResponse(type, "not_found", "The selected entry does not exist");
-        }
+    QPointer<Entry> entry = replacedEntry(db, request);
+    if (!targetEntry.isEmpty() && !entry) {
+        return errorResponse(type, "not_found", "The selected entry does not exist");
     }
 
     const auto excluded = toStringList(request["excludeCredentials"]);
     for (const auto* existing : passkeyEntries(db, rpId)) {
-        if (existing != entry && excluded.contains(passkeyUtils()->getCredentialIdFromEntry(existing))) {
+        if ((targetEntry.isEmpty() || existing != entry) && excluded.contains(passkeyUtils()->getCredentialIdFromEntry(existing))) {
             return errorResponse(type, "duplicate", "Credential already exists for this relying party");
         }
     }
@@ -413,6 +416,36 @@ QSharedPointer<Database> PasskeyProviderHandler::targetDatabase(const QJsonObjec
         }
     }
     return {};
+}
+
+Entry* PasskeyProviderHandler::replacedEntry(const QSharedPointer<Database>& db, const QJsonObject& request) const
+{
+    const auto target = request["targetEntry"].toObject();
+    if (!target.isEmpty()) {
+        auto* entry = db->rootGroup()->findEntryByUuid(Tools::hexToUuid(target["entryUuid"].toString()));
+        return entry && isUsable(entry) ? entry : nullptr;
+    }
+
+    // One passkey per account, see https://w3c.github.io/webauthn/#sctn-op-make-cred. With two of them, Windows could
+    // sign in with the one that the website does not know anymore.
+    const auto rpId = request["rpId"].toString();
+    const auto userHandle = fromBase64(request["userId"].toString());
+    if (rpId.isEmpty() || userHandle.isEmpty()) {
+        return nullptr;
+    }
+    Entry* newest = nullptr;
+    for (auto* entry : passkeyEntries(db, rpId)) {
+        if (fromBase64(entry->attributes()->value(EntryAttributes::KPEX_PASSKEY_USER_HANDLE)) == userHandle
+            && (!newest || entry->timeInfo().lastModificationTime() > newest->timeInfo().lastModificationTime())) {
+            newest = entry;
+        }
+    }
+    return newest;
+}
+
+QString PasskeyProviderHandler::entryName(const Entry* entry)
+{
+    return entry->title().isEmpty() ? QObject::tr("(no title)") : entry->title();
 }
 
 // All passkeys when rpId is empty

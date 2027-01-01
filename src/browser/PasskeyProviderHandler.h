@@ -59,6 +59,9 @@ public:
     QList<PasskeyPrompt::Account> accounts(const QString& rpId, const QJsonArray& allowed);
     // Where a make_credential request would save the passkey, or nothing if that is not open
     QSharedPointer<Database> targetDatabase(const QJsonObject& request) const;
+    // The entry whose passkey a make_credential request would replace, or nothing if it adds a new entry
+    Entry* replacedEntry(const QSharedPointer<Database>& db, const QJsonObject& request) const;
+    static QString entryName(const Entry* entry);
 
     static QString databaseName(const QSharedPointer<Database>& db);
 

@@ -40,6 +40,7 @@ private slots:
     void testUnknownPasskey();
     void testAccountsAreNotRevealed();
     void testExcludedPasskeyNeedsConsent();
+    void testOnePasskeyPerAccount();
     void testUnlocksDatabase();
     void testSilentCheckDoesNotUnlock();
     void testUnlockCanceled();

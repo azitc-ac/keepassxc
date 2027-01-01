@@ -20,7 +20,6 @@
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/Group.h"
-#include "core/Tools.h"
 
 #include <QJsonArray>
 
@@ -98,11 +97,8 @@ void PasskeyAppRequests::create(const QJsonObject& request, Respond respond)
                                               request["userName"].toString(),
                                               db->rootGroup()->uuidToHex(),
                                               PasskeyProviderHandler::databaseName(db)};
-    if (!target.isEmpty()) {
-        const auto* entry = db->rootGroup()->findEntryByUuid(Tools::hexToUuid(target["entryUuid"].toString()));
-        if (entry) {
-            prompt.replacedEntry = entry->title().isEmpty() ? QObject::tr("(no title)") : entry->title();
-        }
+    if (const auto* entry = m_handler.replacedEntry(db, request)) {
+        prompt.replacedEntry = PasskeyProviderHandler::entryName(entry);
     }
     // The user can switch to another database while the prompt is open
     auto confirmed = request;

@@ -278,6 +278,37 @@ void TestPasskeyProvider::testReplaceKeepsHistory()
     QCOMPARE(entry->historyItems().first()->attributes()->value(EntryAttributes::KPEX_PASSKEY_CREDENTIAL_ID), oldId);
 }
 
+void TestPasskeyProvider::testOnePasskeyPerAccount()
+{
+    Fixture f;
+    const auto oldId = f.create({{"userId", "-_8"}})["credentialId"].toString();
+    auto* entry = f.db->rootGroup()->entriesRecursive().first();
+    entry->setTitle("My entry");
+
+    // The same account, written in the other alphabet
+    const QJsonObject again{{"userId", "+/8="}};
+    FakeUi ui;
+    ui.choice = -1;
+    PasskeyAppRequests app(f.backend, ui);
+    app.handle({{"type", "make_credential"}, {"rpId", RP_ID}, {"userId", again["userId"]}}, [](const QJsonObject&) {});
+    QCOMPARE(ui.prompts.last().replacedEntry, QString("My entry"));
+    QCOMPARE(entry->attributes()->value(EntryAttributes::KPEX_PASSKEY_CREDENTIAL_ID), oldId);
+
+    const auto newId = f.create(again)["credentialId"].toString();
+    QVERIFY(!newId.isEmpty());
+    QCOMPARE(f.db->rootGroup()->entriesRecursive().size(), 1);
+    QCOMPARE(entry->title(), QString("My entry"));
+    QCOMPARE(f.signIn({}, testHash())["credentialId"].toString(), newId);
+    QCOMPARE(entry->historyItems().last()->attributes()->value(EntryAttributes::KPEX_PASSKEY_CREDENTIAL_ID), oldId);
+
+    // Other accounts, other websites and accounts without an ID get their own entry
+    f.create({{"userId", "Ym9i"}});
+    f.create({{"userId", "-_8"}, {"rpId", "example.org"}});
+    f.create({{"userId", ""}});
+    f.create({{"userId", ""}});
+    QCOMPARE(f.db->rootGroup()->entriesRecursive().size(), 5);
+}
+
 void TestPasskeyProvider::testRecycledEntryIsIgnored()
 {
     Fixture f;

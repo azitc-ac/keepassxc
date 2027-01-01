@@ -36,6 +36,7 @@ private slots:
     void testExcludedCredential();
     void testUnsupportedAlgorithm();
     void testReplaceKeepsHistory();
+    void testOnePasskeyPerAccount();
     void testRecycledEntryIsIgnored();
     void testMatchingEntries_data();
     void testMatchingEntries();
