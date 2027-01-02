@@ -18,13 +18,13 @@
    no prompts. By default UI and all prompts are displayed.
 
 /norestart   - suppress any attempts to restart. By default UI will prompt before restart.
-InstallUsbDriver=1 - also installs the USB driver for remote desktop sessions.
+InstallUsbDriver=1 - also installs the USB driver for the virtual security key.
 /log log.txt - logs to a specific file. By default a log file is created in %TEMP%.</String>
   <String Id="HelpCloseButton">&amp;Close</String>
   <String Id="InstallLicenseLinkText">[WixBundleName] &lt;a href="#"&gt;license terms&lt;/a&gt;.</String>
   <String Id="InstallAcceptCheckbox">I &amp;agree to the license terms and conditions</String>
-  <String Id="InstallUsbDriver">Support passkeys in &amp;remote desktop sessions</String>
-  <String Id="InstallUsbDriverText">Only needed if KeePassXC runs on a computer that you use through remote desktop. Installs the USB driver USBip, which lets every user of this computer plug in virtual USB devices, so do not use it on shared computers. USB devices are disconnected for a moment, so do not copy files to USB drives meanwhile. A restart is needed afterwards.</String>
+  <String Id="InstallUsbDriver">Use KeePassXC as a &amp;virtual security key (remote desktop or local)</String>
+  <String Id="InstallUsbDriverText">For passkeys on this computer without another app, and when you use it through remote desktop. Installs the USB driver USBip, which lets every user of this computer plug in virtual USB devices, so do not use it on shared computers. USB devices are disconnected for a moment, so do not copy files to USB drives meanwhile. A restart is needed afterwards.</String>
   <String Id="InstallReplacesText">A KeePassXC that is already installed will be replaced.</String>
   <String Id="InstallOptionsButton">&amp;Options</String>
   <String Id="InstallInstallButton">&amp;Install</String>

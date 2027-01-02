@@ -21,6 +21,7 @@
 #include "CtapAuthenticator.h"
 #include "PasskeyConfirmation.h"
 #include "SecurityKeyDevice.h"
+#include "SecurityKeyPolicy.h"
 
 #include <QDeadlineTimer>
 #include <QPointer>
@@ -30,8 +31,8 @@
 class QProcess;
 
 /**
- * Plugs in a virtual USB security key while this is a remote session. Windows does not offer passkey providers there,
- * but it accepts security keys. Needs the USB/IP driver from https://github.com/vadimgrn/usbip-win2. Windows only.
+ * Plugs in a virtual USB security key where the user wants it. Windows does not offer passkey providers in remote
+ * sessions, but it accepts security keys. Needs the USB/IP driver from https://github.com/vadimgrn/usbip-win2. Windows only.
  */
 class VirtualSecurityKey : public QObject, private PasskeyPrompt::Ui
 {
@@ -41,8 +42,7 @@ public:
     explicit VirtualSecurityKey(PasskeyProviderHandler::Backend& backend, QObject* parent = nullptr);
     ~VirtualSecurityKey() override;
 
-    // Other users of a shared computer can send requests to the key, so it is not plugged in there by default
-    void setEnabled(bool enabled, bool sharedComputer = false);
+    void setPolicy(const SecurityKeyPolicy& policy);
     // The user has just proven to know the credentials of this database
     void databaseUnlocked(const QSharedPointer<Database>& db);
     void databaseLocked();
@@ -63,8 +63,7 @@ private:
     QTimer m_updateTimer;
     QDeadlineTimer m_retry;
     QPointer<QProcess> m_process;
-    bool m_enabled = false;
-    bool m_sharedComputer = false;
+    SecurityKeyPolicy m_policy;
 
     Q_DISABLE_COPY(VirtualSecurityKey);
 };

@@ -27,6 +27,17 @@
 
 #include <QFileDialog>
 
+namespace
+{
+    // Entries of localPasskeyMode
+    enum LocalPasskeyMode
+    {
+        NoPasskeys,
+        PasskeysByApp,
+        PasskeysBySecurityKey
+    };
+} // namespace
+
 BrowserSettingsWidget::BrowserSettingsWidget(QWidget* parent)
     : QWidget(parent)
     , m_ui(new Ui::BrowserSettingsWidget())
@@ -67,6 +78,9 @@ BrowserSettingsWidget::BrowserSettingsWidget(QWidget* parent)
     connect(m_ui->customProxyLocation, SIGNAL(editingFinished()), SLOT(validateProxyLocation()));
     connect(m_ui->customProxyLocationBrowseButton, SIGNAL(clicked()), this, SLOT(showProxyLocationFileDialog()));
 
+    connect(m_ui->localPasskeyMode, SIGNAL(currentIndexChanged(int)), SLOT(updateSecurityKeyOptions()));
+    connect(m_ui->virtualSecurityKey, SIGNAL(toggled(bool)), SLOT(updateSecurityKeyOptions()));
+
     m_ui->messageWidget->setVisible(false);
     m_ui->messageWidget->setCloseButtonVisible(false);
     m_ui->messageWidget->setWordWrap(true);
@@ -97,6 +111,16 @@ BrowserSettingsWidget::~BrowserSettingsWidget()
 {
 }
 
+void BrowserSettingsWidget::updateSecurityKeyOptions()
+{
+#ifdef Q_OS_WIN
+    const auto used =
+        m_ui->virtualSecurityKey->isChecked() || m_ui->localPasskeyMode->currentIndex() == PasskeysBySecurityKey;
+    m_ui->virtualSecurityKeySharedComputer->setEnabled(used);
+    m_ui->virtualSecurityKeyMissing->setVisible(used && !VirtualSecurityKey::isDriverInstalled());
+#endif
+}
+
 void BrowserSettingsWidget::loadSettings()
 {
     auto settings = browserSettings();
@@ -117,19 +141,15 @@ void BrowserSettingsWidget::loadSettings()
     m_ui->searchInAllDatabases->setChecked(settings->searchInAllDatabases());
     m_ui->supportKphFields->setChecked(settings->supportKphFields());
     m_ui->allowLocalhostWithPasskeys->setChecked(settings->allowLocalhostWithPasskeys());
-    m_ui->systemPasskeyProvider->setChecked(settings->systemPasskeyProvider());
+    m_ui->localPasskeyMode->setCurrentIndex(settings->virtualSecurityKeyLocalSession() ? PasskeysBySecurityKey
+                                            : settings->systemPasskeyProvider()        ? PasskeysByApp
+                                                                                       : NoPasskeys);
     m_ui->virtualSecurityKey->setChecked(settings->virtualSecurityKey());
     m_ui->virtualSecurityKeySharedComputer->setChecked(settings->virtualSecurityKeySharedComputer());
-    m_ui->virtualSecurityKeySharedComputer->setEnabled(settings->virtualSecurityKey());
-    connect(m_ui->virtualSecurityKey,
-            &QCheckBox::toggled,
-            m_ui->virtualSecurityKeySharedComputer,
-            &QWidget::setEnabled,
-            Qt::UniqueConnection);
-#ifdef Q_OS_WIN
-    m_ui->virtualSecurityKeyMissing->setVisible(!VirtualSecurityKey::isDriverInstalled());
-#else
-    m_ui->systemPasskeyProvider->hide();
+    updateSecurityKeyOptions();
+#ifndef Q_OS_WIN
+    m_ui->localPasskeyModeLabel->hide();
+    m_ui->localPasskeyMode->hide();
     m_ui->virtualSecurityKey->hide();
     m_ui->virtualSecurityKeySharedComputer->hide();
     m_ui->virtualSecurityKeyMissing->hide();
@@ -260,7 +280,8 @@ void BrowserSettingsWidget::saveSettings()
     settings->setSearchInAllDatabases(m_ui->searchInAllDatabases->isChecked());
     settings->setSupportKphFields(m_ui->supportKphFields->isChecked());
     settings->setAllowLocalhostWithPasskeys(m_ui->allowLocalhostWithPasskeys->isChecked());
-    settings->setSystemPasskeyProvider(m_ui->systemPasskeyProvider->isChecked());
+    settings->setSystemPasskeyProvider(m_ui->localPasskeyMode->currentIndex() == PasskeysByApp);
+    settings->setVirtualSecurityKeyLocalSession(m_ui->localPasskeyMode->currentIndex() == PasskeysBySecurityKey);
     settings->setVirtualSecurityKey(m_ui->virtualSecurityKey->isChecked());
     settings->setVirtualSecurityKeySharedComputer(m_ui->virtualSecurityKeySharedComputer->isChecked());
     settings->setNoMigrationPrompt(m_ui->noMigrationPrompt->isChecked());

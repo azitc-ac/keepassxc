@@ -161,7 +161,7 @@ BrowserService::BrowserService()
     m_passkeyProviderServer.reset(new PasskeyProviderServer(*m_passkeyProviderBackend, *m_passkeyConfirmation));
     m_virtualSecurityKey.reset(new VirtualSecurityKey(*m_passkeyProviderBackend));
     connect(qApp, &QCoreApplication::aboutToQuit, m_virtualSecurityKey.data(), [this] {
-        m_virtualSecurityKey->setEnabled(false);
+        m_virtualSecurityKey->setPolicy({});
     });
     // Not in databaseUnlocked(), that is also called when the user only switches to another tab
     connect(getMainWindow(), &MainWindow::databaseUnlocked, this, [this](DatabaseWidget* dbWidget) {
@@ -207,14 +207,15 @@ void BrowserService::setEnabled(bool enabled)
         } else {
             m_passkeyProviderServer->stop();
         }
-        m_virtualSecurityKey->setEnabled(browserSettings()->virtualSecurityKey(),
-                                         browserSettings()->virtualSecurityKeySharedComputer());
+        m_virtualSecurityKey->setPolicy({browserSettings()->virtualSecurityKey(),
+                                         browserSettings()->virtualSecurityKeyLocalSession(),
+                                         browserSettings()->virtualSecurityKeySharedComputer()});
 #endif
     } else {
         m_browserHost->stop();
 #ifdef Q_OS_WIN
         m_passkeyProviderServer->stop();
-        m_virtualSecurityKey->setEnabled(false);
+        m_virtualSecurityKey->setPolicy({});
 #endif
     }
 }

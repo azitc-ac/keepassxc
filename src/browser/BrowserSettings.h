@@ -57,6 +57,8 @@ public:
     void setSystemPasskeyProvider(bool enabled);
     bool virtualSecurityKey();
     void setVirtualSecurityKey(bool enabled);
+    bool virtualSecurityKeyLocalSession();
+    void setVirtualSecurityKeyLocalSession(bool enabled);
     bool virtualSecurityKeySharedComputer();
     void setVirtualSecurityKeySharedComputer(bool enabled);
 

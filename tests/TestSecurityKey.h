@@ -26,6 +26,7 @@ class TestSecurityKey : public QObject
 
 private slots:
     void initTestCase();
+    void testPolicy();
     void testRejectsUnknownBusId();
     void testOnlyOneComputer();
     void testBusIdIsValidOnce();

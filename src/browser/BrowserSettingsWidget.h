@@ -42,6 +42,7 @@ private slots:
     void showProxyLocationFileDialog();
     void validateProxyLocation();
     void showCustomBrowserLocationFileDialog();
+    void updateSecurityKeyOptions();
 
 private:
     QString resolveCustomProxyLocation();

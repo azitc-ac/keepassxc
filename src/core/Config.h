@@ -168,6 +168,7 @@ public:
         Browser_AllowLocalhostWithPasskeys,
         Browser_SystemPasskeyProvider,
         Browser_VirtualSecurityKey,
+        Browser_VirtualSecurityKeyLocalSession,
         Browser_VirtualSecurityKeySharedComputer,
 #ifdef QT_DEBUG
         Browser_CustomExtensionId,

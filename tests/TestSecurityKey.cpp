@@ -19,6 +19,7 @@
 
 #include "browser/CtapAuthenticator.h"
 #include "browser/SecurityKeyDevice.h"
+#include "browser/SecurityKeyPolicy.h"
 #include "config-keepassx.h"
 #include "core/Database.h"
 #include "core/Entry.h"
@@ -313,6 +314,50 @@ namespace
 void TestSecurityKey::initTestCase()
 {
     QVERIFY(Crypto::init());
+}
+
+void TestSecurityKey::testPolicy()
+{
+    SecurityKeyPolicy::State local;
+    local.sessionActive = true;
+    auto remote = local;
+    remote.remoteSession = true;
+
+    SecurityKeyPolicy policy;
+    policy.onSharedComputer = true;
+    QVERIFY(!policy.isEnabled());
+    QVERIFY(!policy.allows(local));
+    QVERIFY(!policy.allows(remote));
+
+    policy = {};
+    policy.inRemoteSessions = true;
+    QVERIFY(policy.isEnabled());
+    QVERIFY(policy.allows(remote));
+    QVERIFY(!policy.allows(local));
+
+    policy = {};
+    policy.inLocalSessions = true;
+    QVERIFY(policy.isEnabled());
+    QVERIFY(policy.allows(local));
+    QVERIFY(!policy.allows(remote));
+
+    policy.inRemoteSessions = true;
+    for (const auto& session : {local, remote}) {
+        QVERIFY(policy.allows(session));
+        auto state = session;
+        state.sessionActive = false;
+        QVERIFY(!policy.allows(state));
+        state = session;
+        state.otherUsers = true;
+        QVERIFY(!policy.allows(state));
+        state.multiUserHost = true;
+        QVERIFY(!policy.allows(state));
+        state.otherUsers = false;
+        QVERIFY(!policy.allows(state));
+        auto shared = policy;
+        shared.onSharedComputer = true;
+        QVERIFY(shared.allows(state));
+    }
 }
 
 void TestSecurityKey::testRejectsUnknownBusId()

@@ -123,7 +123,7 @@ VirtualSecurityKey::VirtualSecurityKey(PasskeyProviderHandler::Backend& backend,
 
 VirtualSecurityKey::~VirtualSecurityKey()
 {
-    setEnabled(false);
+    setPolicy({});
 }
 
 bool VirtualSecurityKey::isDriverInstalled()
@@ -131,14 +131,13 @@ bool VirtualSecurityKey::isDriverInstalled()
     return !usbIpExecutable().isEmpty();
 }
 
-void VirtualSecurityKey::setEnabled(bool enabled, bool sharedComputer)
+void VirtualSecurityKey::setPolicy(const SecurityKeyPolicy& policy)
 {
-    if (enabled && !m_enabled && !sharedComputer && isMultiUserHost()) {
+    if (policy.isEnabled() && !m_policy.isEnabled() && !policy.onSharedComputer && isMultiUserHost()) {
         qWarning("Virtual security key: not plugged in, other users of this computer could send requests to it");
     }
-    m_enabled = enabled;
-    m_sharedComputer = sharedComputer;
-    if (enabled) {
+    m_policy = policy;
+    if (policy.isEnabled()) {
         // A session changes between local and remote while the program is running
         m_updateTimer.start();
     } else {
@@ -149,12 +148,11 @@ void VirtualSecurityKey::setEnabled(bool enabled, bool sharedComputer)
 
 bool VirtualSecurityKey::isAllowed() const
 {
-    if (!m_enabled || !isRemoteSession()) {
+    if (!m_policy.isEnabled()) {
         return false;
     }
-    // Nobody can see the prompt in a disconnected session
     const auto sessions = currentSessions();
-    return sessions.ownActive && (m_sharedComputer || (!sessions.others && !isMultiUserHost()));
+    return m_policy.allows({isRemoteSession(), sessions.ownActive, sessions.others, isMultiUserHost()});
 }
 
 void VirtualSecurityKey::update()

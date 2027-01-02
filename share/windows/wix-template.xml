@@ -66,7 +66,7 @@
             <RegistryValue Root="HKCU" Key="Software\KeePassXC" Name="AddedToPATH" Type="integer" Value="1" KeyPath="yes" />
         </Component>
 
-        <!-- USB driver for passkeys in remote desktop sessions. The setup program installs it after this package, so a
+        <!-- USB driver for the virtual security key. The setup program installs it after this package, so a
              driver that is found here belongs to someone else, unless an earlier version has left its mark. -->
         <Property Id="USBDRIVER_SELECTED" Secure="yes" />
         <Property Id="USBDRIVER">

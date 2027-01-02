@@ -321,14 +321,53 @@
         </widget>
        </item>
        <item>
-        <widget class="QCheckBox" name="systemPasskeyProvider">
-         <property name="toolTip">
-          <string>Needs Windows 11 and the KeePassPasskey app from the Microsoft Store. KeePassXC asks before a passkey is used. Other programs you run can see the names of your passkeys, but cannot use them without your confirmation.</string>
-         </property>
-         <property name="text">
-          <string>Offer passkeys to Windows through the KeePassPasskey app</string>
-         </property>
-        </widget>
+        <layout class="QHBoxLayout" name="localPasskeyModeLayout">
+         <item>
+          <widget class="QLabel" name="localPasskeyModeLabel">
+           <property name="text">
+            <string>Offer passkeys to Windows on this computer:</string>
+           </property>
+           <property name="buddy">
+            <cstring>localPasskeyMode</cstring>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QComboBox" name="localPasskeyMode">
+           <property name="toolTip">
+            <string>&lt;p&gt;&lt;b&gt;KeePassPasskey app:&lt;/b&gt; Needs Windows 11 and the app from the Microsoft Store. Windows lists your passkeys directly. Other programs you run can see the names of your passkeys.&lt;/p&gt;&lt;p&gt;&lt;b&gt;Virtual security key:&lt;/b&gt; KeePassXC appears as a USB security key. Needs the USBip driver, which lets every user of this computer plug in virtual USB devices, so do not use it on computers you share. Websites that only accept Windows Hello do not accept security keys.&lt;/p&gt;&lt;p&gt;KeePassXC always asks before a passkey is used.&lt;/p&gt;</string>
+           </property>
+           <item>
+            <property name="text">
+             <string>Off</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>Through the KeePassPasskey app</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>As a virtual security key</string>
+            </property>
+           </item>
+          </widget>
+         </item>
+         <item>
+          <spacer name="localPasskeyModeSpacer">
+           <property name="orientation">
+            <enum>Qt::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>0</width>
+             <height>0</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+        </layout>
        </item>
        <item>
         <widget class="QCheckBox" name="virtualSecurityKey">
