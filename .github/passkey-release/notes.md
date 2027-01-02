@@ -1,9 +1,14 @@
 **Inoffizieller Prototyp. Nur mit einer Testdatenbank benutzen.** Dieser Fork stammt nicht vom KeePassXC-Team. Bitte dort keine Fehler dazu melden.
 
-Auf Basis von KeePassXC {UPSTREAM}. Passkeys aus KeePassXC direkt über Windows 11, ohne Browser-Erweiterung. In Remotedesktop-Sitzungen erscheint KeePassXC auf Wunsch als virtueller USB-Sicherheitsschlüssel.
+Auf Basis von KeePassXC {UPSTREAM}. Passkeys aus KeePassXC direkt über Windows 11, ohne Browser-Erweiterung. Auf Wunsch erscheint KeePassXC als virtueller USB-Sicherheitsschlüssel, am PC und in Remotedesktop-Sitzungen.
 
 ### Neu in Vorabversion {NUMBER}
 {NEWS}
+
+### Neu in Vorabversion 7
+- **Passkeys am PC ohne zusätzliche App:** KeePassXC kann sich auch dort als virtueller USB-Sicherheitsschlüssel anmelden. In den Einstellungen wählst du zwischen der App KeePassPasskey und dem Schlüssel.
+- **Remotedesktop, ohne etwas in der Sitzung zu installieren:** Steckt der Schlüssel an deinem PC und ist die WebAuthn-Umleitung an, meldest du dich in der Sitzung mit den Passkeys von deinem PC an.
+- **App abschalten räumt auf:** Windows bietet ihre Passkeys danach nicht mehr an. Vorher führten sie zu "Something went wrong".
 
 ### Neu in Vorabversion 6
 - **Gleiche Qt-Version wie das offizielle KeePassXC** (6.11.2 statt 6.8.3). Damit sind auch die Sicherheitskorrekturen in dieser Programmbibliothek enthalten. Künftige Vorabversionen übernehmen die Version automatisch.
@@ -30,7 +35,7 @@ Bitte Vorabversion 1 und 2 nicht mehr benutzen.
 
 ### Welche Datei?
 - **ZIP:** zum Ausprobieren, läuft aus einem Ordner und lässt ein vorhandenes KeePassXC unverändert.
-- **Setup:** installiert KeePassXC und auf Wunsch den USB-Treiber USBip für Remotedesktop. **Ersetzt ein installiertes KeePassXC 2.8.0.** Bricht ab, wenn ein älteres installiert ist.
+- **Setup:** installiert KeePassXC und auf Wunsch den USB-Treiber USBip für den virtuellen Sicherheitsschlüssel. **Ersetzt ein installiertes KeePassXC 2.8.0.** Bricht ab, wenn ein älteres installiert ist.
 - **Zentral verteiltes KeePassXC (z. B. Intune)** kann die Vorabversion wieder durch das Original ersetzen. Den Rechner vorher davon ausnehmen. Ist es schon passiert, das Setup mit `/repair` starten.
 
 ### KeePassXC auf einem Cloud-PC (Windows 365)
@@ -44,6 +49,8 @@ Zuerst `ANLEITUNG.txt` lesen.
 
 ### Geprüft
 Vorabversion {NUMBER}: {TESTED}
+
+Vorabversion 7: Virtueller Sicherheitsschlüssel am PC mit Edge, mit und ohne installierte App KeePassPasskey: anlegen und anmelden. Remotedesktop (mstsc) mit Firefox: mit dem Schlüssel am PC über die WebAuthn-Umleitung anlegen und anmelden, mit KeePassXC in der Sitzung anmelden. Umschalten zwischen App, Schlüssel und „Off“, danach Anmeldung über die App. Setup über Vorabversion 6. Alles auf einer lokalen Testseite, Windows 11 in virtuellen Maschinen.
 
 Vorabversion 6: Passkey ersetzen, Website kennt den Passkey schon und anmelden: am PC mit Edge und in einer Remotesitzung (mstsc) mit Firefox, auf einer lokalen Testseite. Setup über Vorabversion 5.
 
@@ -63,4 +70,4 @@ Ebenfalls mit Vorabversion 4: auf einem echten Cloud-PC (Windows 365) mit Edge u
 KeePassXC: GPL-2/GPL-3, der Quelltext gehört zu diesem Tag. USBip ([usbip-win2](https://github.com/vadimgrn/usbip-win2) 0.9.8.1): BSD-2, siehe `USBip-LICENSE.txt`.
 
 ---
-**English:** Unofficial prototype, not from the KeePassXC team. Use it with a test database only. A new passkey for the same account replaces the old one. Please stop using versions 1 and 2. Passkeys from KeePassXC directly through Windows 11, and as a virtual USB security key in remote desktop sessions. Not signed yet.
+**English:** Unofficial prototype, not from the KeePassXC team. Use it with a test database only. A new passkey for the same account replaces the old one. Please stop using versions 1 and 2. Passkeys from KeePassXC directly through Windows 11, or as a virtual USB security key, on your PC and in remote desktop sessions. Not signed yet.

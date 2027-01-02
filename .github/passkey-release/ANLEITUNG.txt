@@ -11,6 +11,14 @@ WICHTIG
 NEU IN VORABVERSION {NUMBER}
 {NEWS}
 
+NEU IN VORABVERSION 7
+- Passkeys am PC ohne zusätzliche App: KeePassXC kann sich auch dort als virtueller USB-Sicherheitsschlüssel anmelden.
+  In den Einstellungen wählst du zwischen der App KeePassPasskey und dem Schlüssel.
+- Remotedesktop, ohne etwas in der Sitzung zu installieren: Steckt der Schlüssel an deinem PC und ist die WebAuthn-
+  Umleitung an, meldest du dich in der Sitzung mit den Passkeys von deinem PC an.
+- App abschalten räumt auf: Windows bietet ihre Passkeys danach nicht mehr an. Vorher führten sie zu "Something went
+  wrong".
+
 NEU IN VORABVERSION 6
 - Gleiche Qt-Version wie das offizielle KeePassXC (6.11.2 statt 6.8.3). Damit sind auch die Sicherheitskorrekturen in
   dieser Programmbibliothek enthalten. Künftige Vorabversionen übernehmen die Version automatisch.
@@ -53,36 +61,49 @@ weiter.
 
 
 TEIL 1: PASSKEYS AUF DEINEM PC
-Voraussetzungen: Windows 11 ab 24H2, TPM, Windows Hello, App "KeePassPasskey" aus dem Microsoft Store.
-Beim ZIP zusätzlich, falls VCRUNTIME140.dll oder MSVCP140.dll fehlt:
+Beim ZIP zuerst, falls VCRUNTIME140.dll oder MSVCP140.dll fehlt:
 https://aka.ms/vs/17/release/vc_redist.x64.exe
 
 1. ZIP in einen eigenen Ordner entpacken (nicht "Programme") und KeePassXC.exe starten, oder Setup ausführen.
 2. Neue Testdatenbank anlegen und speichern.
-3. Nach dem Setup: Einstellungen > Browser-Integration einschalten, dann unter "Erweitert"
-   "Offer passkeys to Windows through the KeePassPasskey app" einschalten. Im ZIP ist beides schon an.
-4. KeePassPasskey öffnen, den KeePass-Plugin-Schritt überspringen. In den Windows-Einstellungen unter
-   Konten > Passkeys > Erweiterte Optionen KeePassPasskey einschalten.
-5. Im Browser die KeePassXC-Erweiterung ausschalten, dann https://webauthn.io öffnen, Fantasienamen eingeben,
-   "Register", als Speicherort KeePassPasskey wählen. Danach "Authenticate".
-   Nach Windows Hello fragt KeePassXC noch einmal selbst. Prüfe dort Website und Konto. Kommt diese Frage, ohne
-   dass du dich gerade irgendwo anmeldest: "Cancel" wählen.
+3. Einstellungen > Browser-Integration einschalten, dann unter "Erweitert" bei
+   "Offer passkeys to Windows on this computer" einen der beiden Wege wählen. Im ZIP ist Weg A schon eingestellt.
 
-Nach dem Einschalten des PCs oder einer längeren Pause kann der erste Versuch mit "Something went wrong" enden, weil
-die App KeePassPasskey den Auftrag nicht bekommt. Dann "Try again" wählen.
-Dieselbe Meldung zeigt Windows, wenn die Website deinen Passkey schon kennt. Dann steht daneben "A passkey for ... already
-exists", und du wählst "Cancel".
+Weg A: "Through the KeePassPasskey app"
+  Voraussetzungen: Windows 11 ab 24H2, TPM, Windows Hello, App "KeePassPasskey" aus dem Microsoft Store.
+  Windows zeigt deine Passkeys direkt an.
+  1. KeePassPasskey öffnen, den KeePass-Plugin-Schritt überspringen. In den Windows-Einstellungen unter
+     Konten > Passkeys > Erweiterte Optionen KeePassPasskey einschalten.
+  2. Im Browser die KeePassXC-Erweiterung ausschalten, dann https://webauthn.io öffnen, Fantasienamen eingeben,
+     "Register", als Speicherort KeePassPasskey wählen. Danach "Authenticate".
+     Nach Windows Hello fragt KeePassXC noch einmal selbst. Prüfe dort Website und Konto. Kommt diese Frage, ohne
+     dass du dich gerade irgendwo anmeldest: "Cancel" wählen.
+  Nach dem Einschalten des PCs oder einer längeren Pause kann der erste Versuch mit "Something went wrong" enden,
+  weil die App den Auftrag nicht bekommt. Dann "Try again" wählen. Dieselbe Meldung zeigt Windows, wenn die Website
+  deinen Passkey schon kennt. Dann steht daneben "A passkey for ... already exists", und du wählst "Cancel".
+
+Weg B: "As a virtual security key"
+  Braucht keine App, aber den USB-Treiber USBip. Im Setup den Haken "Use KeePassXC as a virtual security key" setzen.
+  Beim ZIP und zu den Risiken des Treibers siehe Teil 2, Weg B, Schritt 1.
+  1. https://webauthn.io öffnen, "Register" oder "Authenticate". In der Windows-Auswahl "Sicherheitsschlüssel" nehmen.
+     Steht dort zuerst etwas anderes, vorher "Ändern" oder "Anderen Passkey auswählen".
+  2. Windows zeigt "Touch your security key", davor erscheint das Fenster von KeePassXC. Dort bestätigen.
+  Liegt das Entsperren länger als 5 Minuten zurück, kann KeePassXC noch einmal nach dem Datenbank-Kennwort fragen.
+  Websites, die nur Windows Hello annehmen, akzeptieren keinen Sicherheitsschlüssel.
+  Ist die App KeePassPasskey noch installiert, schlägt Windows sie beim Anlegen weiter zuerst vor. Dann die App
+  deinstallieren oder in den Windows-Einstellungen unter Konten > Passkeys > Erweiterte Optionen ausschalten.
 
 
 TEIL 2: PASSKEYS IN EINER REMOTEDESKTOP-SITZUNG
 
 Weg A: KeePassXC läuft auf deinem eigenen PC
   In der Verbindung die Umleitung "WebAuthn (Passkeys und Sicherheitsschlüssel)" einschalten. In der Sitzung
-  muss nichts installiert sein.
+  muss nichts installiert sein, und deine Datenbank bleibt auf deinem PC. Windows fragt dann auf deinem PC nach.
+  Geprüft mit dem virtuellen Sicherheitsschlüssel (Teil 1, Weg B).
 
 Weg B: KeePassXC läuft IN der Sitzung, als virtueller USB-Sicherheitsschlüssel
   1. Auf dem entfernten Rechner den USB-Treiber "USBip" installieren:
-     Im Setup den Haken "Support passkeys in remote desktop sessions" setzen, oder beim ZIP einzeln von
+     Im Setup den Haken "Use KeePassXC as a virtual security key" setzen, oder beim ZIP einzeln von
      https://github.com/vadimgrn/usbip-win2/releases (geprüft mit 0.9.8.1). Adminrechte nötig.
      VORSICHT: Während der Installation werden USB-Geräte kurz getrennt. Nicht gleichzeitig auf USB-Laufwerke
      kopieren. Der Treiber erlaubt außerdem JEDEM Benutzer dieses Rechners, virtuelle USB-Geräte einzustecken, auch
@@ -91,7 +112,7 @@ Weg B: KeePassXC läuft IN der Sitzung, als virtueller USB-Sicherheitsschlüssel
   2. KeePassXC dort starten, Testdatenbank öffnen.
   3. Einstellungen > Browser-Integration > Erweitert:
      "Offer passkeys as a virtual security key in remote desktop sessions" einschalten.
-     Der Schlüssel steckt nach einigen Sekunden, aber nur in einer Remotedesktop-Sitzung.
+     Der Schlüssel steckt nach einigen Sekunden. Dieser Schalter gilt nur für Remotedesktop-Sitzungen.
   4. Bei dieser Verbindung die WebAuthn-Umleitung AUSschalten, sonst fragt Windows deinen eigenen PC.
      Cloud-PC (Windows 365): Dort geht das mit der Windows-Richtlinie "Do not allow WebAuthn redirection", zu finden unter
      Administrative Vorlagen > Windows-Komponenten > Remotedesktopdienste > Remotedesktopsitzungs-Host > Geräte- und
@@ -131,6 +152,10 @@ WAS BLEIBT
 
 GEPRÜFT
 Vorabversion {NUMBER}: {TESTED}
+Vorabversion 7: Virtueller Sicherheitsschlüssel am PC mit Edge, mit und ohne installierte App KeePassPasskey: anlegen und anmelden.
+Remotedesktop (mstsc) mit Firefox: mit dem Schlüssel am PC über die WebAuthn-Umleitung anlegen und anmelden, mit
+KeePassXC in der Sitzung anmelden. Umschalten zwischen App, Schlüssel und „Off“, danach Anmeldung über die App. Setup
+über Vorabversion 6. Alles auf einer lokalen Testseite, Windows 11 in virtuellen Maschinen.
 Vorabversion 6: Passkey ersetzen, Website kennt den Passkey schon und anmelden: am PC mit Edge und in einer Remotesitzung (mstsc)
 mit Firefox, auf einer lokalen Testseite. Setup über Vorabversion 5.
 
