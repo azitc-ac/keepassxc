@@ -23,6 +23,7 @@
 #include "VirtualSecurityKey.h"
 #endif
 #include "config-keepassx.h"
+#include "gui/GuiTools.h"
 #include "gui/styles/StateColorPalette.h"
 
 #include <QFileDialog>
@@ -78,6 +79,7 @@ BrowserSettingsWidget::BrowserSettingsWidget(QWidget* parent)
     connect(m_ui->customProxyLocation, SIGNAL(editingFinished()), SLOT(validateProxyLocation()));
     connect(m_ui->customProxyLocationBrowseButton, SIGNAL(clicked()), this, SLOT(showProxyLocationFileDialog()));
 
+    m_ui->localPasskeyMode->installEventFilter(new MouseWheelEventFilter(this));
     connect(m_ui->localPasskeyMode, SIGNAL(currentIndexChanged(int)), SLOT(updateSecurityKeyOptions()));
     connect(m_ui->virtualSecurityKey, SIGNAL(toggled(bool)), SLOT(updateSecurityKeyOptions()));
 
