@@ -12,7 +12,7 @@ $usbIp = "$work\USBip-setup.exe"
 Invoke-WebRequest $usbIpUrl -OutFile $usbIp
 if ((Get-FileHash $usbIp -Algorithm SHA256).Hash -ne $usbIpHash) { throw 'The USBip installer is not the expected file' }
 
-$visualStudio = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+$visualStudio = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -products * -latest -property installationPath
 $runtime = Get-ChildItem "$visualStudio\VC\Redist\MSVC\*\vc_redist.x64.exe" |
     Sort-Object { $_.VersionInfo.FileMajorPart }, { $_.VersionInfo.FileMinorPart } | Select-Object -Last 1
 if (-not $runtime -or (Get-AuthenticodeSignature $runtime).Status -ne 'Valid') { throw 'No signed Visual C++ runtime found' }
