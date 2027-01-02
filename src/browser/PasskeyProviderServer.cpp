@@ -39,6 +39,7 @@ namespace
     constexpr quint32 MAX_MESSAGE_BYTES = 1024 * 1024;
     constexpr int CLIENT_TIMEOUT_MS = 10000;
     constexpr int SYNC_DELAY_MS = 1000;
+    constexpr int RETIRE_MS = 15000;
     const QString PIPE_BASE_NAME = QStringLiteral("keepass-passkey-provider-");
     const QString APP_EXECUTABLE = QStringLiteral("KeePassPasskeyProvider/KeePassPasskeyProvider.exe");
 
@@ -136,6 +137,10 @@ PasskeyProviderServer::PasskeyProviderServer(PasskeyProviderHandler::Backend& ba
     m_syncTimer.setSingleShot(true);
     m_syncTimer.setInterval(SYNC_DELAY_MS);
     connect(&m_syncTimer, &QTimer::timeout, this, &PasskeyProviderServer::launchSync);
+
+    m_retireTimer.setSingleShot(true);
+    m_retireTimer.setInterval(RETIRE_MS);
+    connect(&m_retireTimer, &QTimer::timeout, this, &PasskeyProviderServer::stop);
 }
 
 PasskeyProviderServer::~PasskeyProviderServer()
@@ -145,6 +150,8 @@ PasskeyProviderServer::~PasskeyProviderServer()
 
 bool PasskeyProviderServer::start()
 {
+    m_retireTimer.stop();
+    m_requests.setRetired(false);
     if (m_server.isListening()) {
         return true;
     }
@@ -170,12 +177,27 @@ bool PasskeyProviderServer::start()
 void PasskeyProviderServer::stop()
 {
     m_syncTimer.stop();
+    m_retireTimer.stop();
     m_server.close();
     const auto sockets = m_buffers.keys();
     m_buffers.clear();
     for (auto* socket : sockets) {
         socket->abort();
     }
+}
+
+void PasskeyProviderServer::retire()
+{
+    if (!m_server.isListening() || m_retireTimer.isActive()) {
+        return;
+    }
+    m_syncTimer.stop();
+    if (!m_waiting.isEmpty()) {
+        m_requests.cancel();
+    }
+    m_requests.setRetired(true);
+    m_retireTimer.start();
+    launchSync();
 }
 
 void PasskeyProviderServer::clientConnected()

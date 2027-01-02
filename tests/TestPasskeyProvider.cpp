@@ -462,6 +462,47 @@ void TestPasskeyProvider::testAppNeedsConsent()
     QCOMPARE(responses.size(), 6);
 }
 
+void TestPasskeyProvider::testAppIsRetired()
+{
+    Fixture f;
+    FakeUi ui;
+    PasskeyAppRequests app(f.backend, ui);
+    const auto send = [&](const QJsonObject& request) {
+        QJsonObject result;
+        app.handle(request, [&](const QJsonObject& response) { result = response; });
+        return result;
+    };
+    const QJsonObject create{{"type", "make_credential"},
+                             {"rpId", RP_ID},
+                             {"userId", "dXNlcg"},
+                             {"userName", "alice"},
+                             {"pubKeyCredParams", QJsonArray{-7}}};
+    const QJsonObject signIn{{"type", "get_assertion"},
+                             {"rpId", RP_ID},
+                             {"clientDataHash", QString::fromLatin1(testHash().toBase64())}};
+    const QJsonObject list{{"type", "get_credentials"}};
+    QVERIFY(send(create).contains("credentialId"));
+    QCOMPARE(send(list)["credentials"].toArray().size(), 1);
+
+    app.setRetired(true);
+    const auto prompts = ui.prompts.size();
+    QVERIFY(send(create).contains("errorCode"));
+    QVERIFY(send(signIn).contains("errorCode"));
+    QCOMPARE(ui.prompts.size(), prompts);
+
+    // The list is cleared with a locked database as well, which would be an error otherwise
+    f.backend.databases.clear();
+    QCOMPARE(send({{"type", "ping"}})["status"].toString(), QString("ready"));
+    const auto cleared = send(list);
+    QVERIFY(!cleared.contains("errorCode"));
+    QVERIFY(cleared["credentials"].isArray());
+    QVERIFY(cleared["credentials"].toArray().isEmpty());
+
+    f.backend.databases << f.db;
+    app.setRetired(false);
+    QCOMPARE(send(list)["credentials"].toArray().size(), 1);
+}
+
 void TestPasskeyProvider::testAppShowsReplacedEntry()
 {
     Fixture f;

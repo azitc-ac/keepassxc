@@ -42,6 +42,8 @@ public:
 
     bool start();
     void stop();
+    // Like stop, but first lets the app clear its list. Windows would keep offering passkeys that do not work anymore.
+    void retire();
 
 public slots:
     // Lets the app update the passkeys Windows offers for sign-in. Calls in quick succession are merged.
@@ -57,6 +59,7 @@ private:
     PasskeyAppRequests m_requests;
     QLocalServer m_server;
     QTimer m_syncTimer;
+    QTimer m_retireTimer;
     QHash<QLocalSocket*, QByteArray> m_buffers;
     // Clients whose request is not answered yet, usually because the user is being asked
     QSet<QLocalSocket*> m_waiting;

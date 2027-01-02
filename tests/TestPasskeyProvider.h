@@ -45,6 +45,7 @@ private slots:
     void testPlaceholders();
     void testPresenceIsNotAssumed();
     void testAppNeedsConsent();
+    void testAppIsRetired();
     void testAppShowsReplacedEntry();
     void testAppShowsExistingEntry();
     void testAppSavesToShownDatabase();

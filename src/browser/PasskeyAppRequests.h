@@ -38,6 +38,8 @@ public:
     void handle(const QJsonObject& request, Respond respond);
     // Closes the open prompt, its request is declined
     void cancel();
+    // The user does not want to use the app anymore: it is told that there are no passkeys and gets nothing else
+    void setRetired(bool retired);
 
 private:
     void signIn(const QJsonObject& request, Respond respond);
@@ -46,6 +48,7 @@ private:
 
     PasskeyProviderHandler m_handler;
     PasskeyPrompt::Ui& m_ui;
+    bool m_retired = false;
 
     Q_DISABLE_COPY(PasskeyAppRequests);
 };

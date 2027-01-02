@@ -40,7 +40,16 @@ PasskeyAppRequests::PasskeyAppRequests(PasskeyProviderHandler::Backend& backend,
 void PasskeyAppRequests::handle(const QJsonObject& request, Respond respond)
 {
     const auto type = request["type"].toString();
-    if (type == "get_assertion") {
+    if (m_retired && type == "get_credentials") {
+        respond({{"type", type}, {"credentials", QJsonArray()}});
+    } else if (m_retired && type == "ping") {
+        // A locked database must not keep the app from clearing its list
+        auto response = m_handler.handle(request);
+        response["status"] = "ready";
+        respond(response);
+    } else if (m_retired) {
+        respond(declined(type));
+    } else if (type == "get_assertion") {
         signIn(request, std::move(respond));
     } else if (type == "make_credential") {
         create(request, std::move(respond));
@@ -52,6 +61,11 @@ void PasskeyAppRequests::handle(const QJsonObject& request, Respond respond)
 void PasskeyAppRequests::cancel()
 {
     m_ui.cancel();
+}
+
+void PasskeyAppRequests::setRetired(bool retired)
+{
+    m_retired = retired;
 }
 
 void PasskeyAppRequests::signIn(const QJsonObject& request, Respond respond)

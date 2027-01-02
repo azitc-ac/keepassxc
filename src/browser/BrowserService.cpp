@@ -205,7 +205,7 @@ void BrowserService::setEnabled(bool enabled)
             m_passkeyProviderServer->start();
             m_passkeyProviderServer->scheduleSync();
         } else {
-            m_passkeyProviderServer->stop();
+            m_passkeyProviderServer->retire();
         }
         m_virtualSecurityKey->setPolicy({browserSettings()->virtualSecurityKey(),
                                          browserSettings()->virtualSecurityKeyLocalSession(),
@@ -214,7 +214,7 @@ void BrowserService::setEnabled(bool enabled)
     } else {
         m_browserHost->stop();
 #ifdef Q_OS_WIN
-        m_passkeyProviderServer->stop();
+        m_passkeyProviderServer->retire();
         m_virtualSecurityKey->setPolicy({});
 #endif
     }
